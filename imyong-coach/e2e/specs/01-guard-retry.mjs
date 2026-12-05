@@ -62,8 +62,10 @@ export default async function run(t) {
   await page.click('label:has-text("Neon")');
   before = log.length;
   await visible('button:has-text("AI 분석 시작")').click();
-  await visible("text=무료 등급").first().waitFor({ timeout: 120000 });
-  const errText = await visible("[role=alert]").first().innerText();
+  // 모델 고르기 칸의 안내문에도 '무료 등급'이 있어, 오류 알림(role=alert) 안의 글을 기다린다
+  const paidOnly = visible("[role=alert]").filter({ hasText: "무료 등급" }).first();
+  await paidOnly.waitFor({ timeout: 120000 });
+  const errText = await paidOnly.innerText();
   t.ok(errText.includes("'Neon' 모델을 쓸 수 없습니다") && errText.includes("Hydrogen"), "paid-only message names the model and the alternative");
   log = await t.fake.log();
   t.ok(log.length - before === 1, "paid-only not retried");
