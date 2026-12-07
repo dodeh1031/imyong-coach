@@ -14,7 +14,7 @@ export function ModeToggle() {
   const setMode = useSessionStore((s) => s.setMode);
 
   return (
-    <fieldset className="grid gap-3 sm:grid-cols-2">
+    <fieldset className="grid gap-2 sm:grid-cols-2 sm:gap-3">
       <legend className="sr-only">평가 모드 선택</legend>
       {EVAL_MODES.map((m) => {
         const meta = MODE_META[m];
@@ -24,7 +24,7 @@ export function ModeToggle() {
           <label
             key={m}
             className={clsx(
-              "flex cursor-pointer items-start gap-3 rounded-xl border-2 p-4 transition-colors",
+              "flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 transition-colors sm:p-4",
               "has-focus-visible:ring-2 has-focus-visible:ring-indigo-500 has-focus-visible:ring-offset-2",
               selected ? "border-indigo-600 bg-indigo-50/60" : "border-slate-200 bg-white hover:border-slate-300",
             )}
@@ -50,8 +50,9 @@ export function ModeToggle() {
                 <span className="font-semibold">{meta.label}</span>
                 <span className="text-xs text-slate-500">{meta.sublabel}</span>
               </span>
-              <span className="mt-1 block text-sm text-slate-600">{meta.description}</span>
-              <span className="mt-2.5 flex flex-wrap gap-1">
+              {/* 휴대폰: 고르지 않은 카드는 설명을 접어 화면을 덜 차지하게 */}
+              <span className={clsx("mt-1 text-sm text-slate-600", selected ? "block" : "hidden sm:block")}>{meta.description}</span>
+              <span className="mt-2.5 hidden flex-wrap gap-1 sm:flex">
                 {getRubric(m).areas.map((area) => (
                   <span
                     key={area.id}
