@@ -148,7 +148,7 @@ export function SpeechMetricsCard({
                   <TimestampButton start={p.at} /> {Math.round(p.sec)}초
                 </span>
               ))}
-              {m.pauses.length > 10 && <span className="self-center text-xs text-slate-400">외 {m.pauses.length - 10}곳</span>}
+              {m.pauses.length > 10 && <span className="self-center text-xs text-slate-500">외 {m.pauses.length - 10}곳</span>}
             </p>
           </Section>
         )}
@@ -253,7 +253,7 @@ export function TranscriptCard({ transcript }: { transcript: TranscriptChunk[] |
       />
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3 print:hidden">
         <label className="relative min-w-48 flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-500" aria-hidden />
           <span className="sr-only">발화 기록 검색</span>
           <input
             type="search"
@@ -280,7 +280,7 @@ export function TranscriptCard({ transcript }: { transcript: TranscriptChunk[] |
             </p>
           </li>
         ))}
-        {shown.length === 0 && <li className="px-5 py-6 text-center text-sm text-slate-400">찾는 표현이 없어요.</li>}
+        {shown.length === 0 && <li className="px-5 py-6 text-center text-sm text-slate-500">찾는 표현이 없어요.</li>}
       </ol>
     </Card>
   );

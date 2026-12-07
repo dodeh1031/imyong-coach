@@ -34,7 +34,7 @@ export function VideoPanel({ media }: { media: PlaybackMedia | null }) {
     return (
       // 영상이 없을 때(샘플 둘러보기 등)는 큰 검은 상자 대신 작은 안내 카드 — 리포트가 먼저 보이도록
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
           <Film className="size-5" aria-hidden />
         </span>
         <p className="min-w-0 flex-1 text-sm text-slate-600">
@@ -53,7 +53,7 @@ export function VideoPanel({ media }: { media: PlaybackMedia | null }) {
   if (!url) {
     return (
       <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 text-center text-slate-300">
-        <Film className="size-8 text-slate-500" aria-hidden />
+        <Film className="size-8 text-slate-400" aria-hidden />
         <p className="text-sm">{media.unavailable?.title ?? "재생할 영상이 없어요."}</p>
         {media.unavailable?.detail && <p className="text-xs text-slate-400">{media.unavailable.detail}</p>}
       </div>

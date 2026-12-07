@@ -20,7 +20,7 @@ const ICON: Record<CheckStepStatus | "pending", { Icon: typeof Circle; className
   ok: { Icon: CircleCheck, className: "text-emerald-600", label: "정상" },
   warn: { Icon: CircleAlert, className: "text-amber-600", label: "참고" },
   fail: { Icon: CircleX, className: "text-rose-600", label: "문제" },
-  skip: { Icon: CircleMinus, className: "text-slate-400", label: "건너뜀" },
+  skip: { Icon: CircleMinus, className: "text-slate-500", label: "건너뜀" },
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");

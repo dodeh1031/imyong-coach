@@ -32,7 +32,7 @@ export function ModelPicker() {
     };
   }, [config, setServerConfig, setModelChoice]);
 
-  if (!config) return <p className="text-xs text-slate-400">분석 모델 정보를 불러오는 중…</p>;
+  if (!config) return <p className="text-xs text-slate-500">분석 모델 정보를 불러오는 중…</p>;
 
   return (
     <div className="space-y-2">
@@ -71,16 +71,16 @@ export function ModelPicker() {
                 <span className="flex flex-wrap items-baseline gap-x-1.5">
                   <span className="font-semibold">{o.label}</span>
                   <span className="rounded bg-slate-100 px-1.5 text-xs text-slate-600">{o.badge}</span>
-                  {o.id === config.defaultModel && <span className="text-xs text-slate-400">기본</span>}
+                  {o.id === config.defaultModel && <span className="text-xs text-slate-600">기본</span>}
                 </span>
-                <span className="mt-0.5 block text-xs text-slate-500">{o.description}</span>
+                <span className="mt-0.5 block text-xs text-slate-600">{o.description}</span>
               </span>
             </label>
           );
         })}
       </fieldset>
       {config.ignoredModel && (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           .env.local에 적힌 &lsquo;{config.ignoredModel}&rsquo;는 목록에 없는 모델이라 쓰지 않아요.
         </p>
       )}

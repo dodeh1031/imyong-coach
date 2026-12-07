@@ -206,7 +206,7 @@ export default function GuidePage() {
         <Link href="/history" className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
           <History className="size-4" aria-hidden /> 기록·다음 연습 계획
         </Link>
-        <span className="flex items-center gap-1.5 px-2 py-2 text-xs text-slate-400">
+        <span className="flex items-center gap-1.5 px-2 py-2 text-xs text-slate-500">
           <Archive className="size-3.5" aria-hidden /> <Repeat2 className="size-3.5" aria-hidden /> 문제 보관함과 다시 연습은 리포트·새 분석 화면에 있어요
         </span>
       </div>

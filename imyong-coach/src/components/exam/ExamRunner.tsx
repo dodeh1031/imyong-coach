@@ -406,7 +406,7 @@ export function ExamRunner() {
     return () => clearInterval(id);
   }, [phase]);
 
-  if (!mounted) return <p className="text-sm text-slate-400">불러오는 중…</p>;
+  if (!mounted) return <p className="text-sm text-slate-500">불러오는 중…</p>;
 
   if (phase === "setup" || !run) {
     return (
@@ -533,7 +533,7 @@ export function ExamRunner() {
             <p className="text-sm font-medium text-slate-500">{run.mode === "demo" ? "수업실연" : "답변"} 시간</p>
             <p className={clsx("font-mono text-4xl font-bold tabular-nums", over ? "text-rose-600" : "text-slate-900")} role="timer" aria-label="녹화 시간">
               {clock(elapsed, { up: true })}
-              {limit !== null && <span className="text-xl font-medium text-slate-400"> / {clock(limit)}</span>}
+              {limit !== null && <span className="text-xl font-medium text-slate-500"> / {clock(limit)}</span>}
             </p>
             {limit !== null && (
               <>
@@ -640,7 +640,7 @@ function ProblemView({ run }: { run: Run }) {
       {run.shown ? (
         <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-slate-800">{run.shown}</p>
       ) : (
-        <p className="text-sm text-slate-400">문제 글이 없어요. 아래 문제지를 보세요.</p>
+        <p className="text-sm text-slate-500">문제 글이 없어요. 아래 문제지를 보세요.</p>
       )}
       {run.mode === "interview" && run.instant && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">즉답형 문항은 녹화 중에 화면에 나와요.</p>

@@ -64,7 +64,7 @@ export function CompareWithPrevious() {
     <div className="space-y-2.5">
       <label htmlFor={selectId} className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
         <History className="size-4 text-indigo-600" aria-hidden />
-        지난 연습과 비교 <span className="font-normal text-slate-400">(선택 · 지난 피드백이 고쳐졌는지 확인)</span>
+        지난 연습과 비교 <span className="font-normal text-slate-500">(선택 · 지난 피드백이 고쳐졌는지 확인)</span>
       </label>
 
       {options.length === 0 ? (
@@ -101,7 +101,7 @@ export function CompareWithPrevious() {
                 <ol className="mt-2 list-decimal space-y-1 pl-4">
                   {feedback.items.map((item) => (
                     <li key={item.id}>
-                      <span className="text-slate-400">[{item.source}]</span> {item.text}
+                      <span className="text-slate-500">[{item.source}]</span> {item.text}
                     </li>
                   ))}
                 </ol>

@@ -81,7 +81,7 @@ export function VideoDropzone() {
             type="button"
             onClick={() => setVideo(null)}
             aria-label="영상 삭제"
-            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-700"
           >
             <Trash2 className="size-4" />
           </button>

@@ -40,7 +40,7 @@ export function ModeToggle() {
             <span
               className={clsx(
                 "grid size-10 shrink-0 place-items-center rounded-lg transition-colors",
-                selected ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500",
+                selected ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600",
               )}
             >
               <Icon className="size-5" aria-hidden />
@@ -48,7 +48,7 @@ export function ModeToggle() {
             <span className="min-w-0">
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-semibold">{meta.label}</span>
-                <span className="text-xs text-slate-500">{meta.sublabel}</span>
+                <span className="text-xs text-slate-600">{meta.sublabel}</span>
               </span>
               {/* 휴대폰: 고르지 않은 카드는 설명을 접어 화면을 덜 차지하게 */}
               <span className={clsx("mt-1 text-sm text-slate-600", selected ? "block" : "hidden sm:block")}>{meta.description}</span>
@@ -58,7 +58,7 @@ export function ModeToggle() {
                     key={area.id}
                     className={clsx(
                       "rounded-md px-1.5 py-0.5 text-xs",
-                      selected ? "bg-white text-indigo-700 ring-1 ring-indigo-200" : "bg-slate-100 text-slate-500",
+                      selected ? "bg-white text-indigo-700 ring-1 ring-indigo-200" : "bg-slate-100 text-slate-600",
                     )}
                   >
                     {area.label}

@@ -36,10 +36,10 @@ export function CustomRequestInput() {
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-slate-700">
         <MessageSquarePlus className="size-4 text-indigo-600" aria-hidden />
         AI에게 추가로 요청할 점
-        <span className="font-normal text-slate-400">
+        <span className="font-normal text-slate-500">
           (선택 · {MODE_META[mode].label}용{text.trim() ? " · 입력됨" : ""})
         </span>
-        <span className="ml-auto text-slate-400 transition-transform group-open:rotate-90" aria-hidden>
+        <span className="ml-auto text-slate-500 transition-transform group-open:rotate-90" aria-hidden>
           ›
         </span>
       </summary>
@@ -50,7 +50,7 @@ export function CustomRequestInput() {
           onChange={(e) => update(e.target.value)}
           rows={3}
           placeholder="예) 예시 대사는 짧게 써 줘. / 학생 이름은 학생 A·B로 써 줘. / 판서 활용을 특히 자세히 봐 줘."
-          className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
           aria-describedby={`${id}-help`}
         />
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="예시 요청 넣기">

@@ -40,7 +40,7 @@ export function StudyFeedbackForm({ report }: { report: InterviewReport }) {
               <p className="text-sm font-semibold text-slate-800">
                 {row.group ? `${row.group} · ` : ""}
                 {row.label}
-                {!result && <span className="ml-2 text-xs font-normal text-slate-400">기록 없음</span>}
+                {!result && <span className="ml-2 text-xs font-normal text-slate-500">기록 없음</span>}
               </p>
               <div className="mt-1.5 grid gap-1.5 sm:grid-cols-[1fr_auto_1fr]">
                 {LEVELS.map((l) => (
@@ -54,7 +54,7 @@ export function StudyFeedbackForm({ report }: { report: InterviewReport }) {
                           : l === "중"
                             ? "bg-sky-50 font-semibold text-sky-800 ring-sky-300"
                             : "bg-rose-50 font-semibold text-rose-800 ring-rose-300"
-                        : "text-slate-400 ring-slate-100",
+                        : "text-slate-500 ring-slate-100",
                     )}
                     aria-current={level === l ? "true" : undefined}
                   >

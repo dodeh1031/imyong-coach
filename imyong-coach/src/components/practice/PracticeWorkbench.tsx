@@ -262,7 +262,7 @@ function TakeCard({ practice }: { practice: PracticeSession }) {
               <label className="flex w-full cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed border-slate-300 px-4 py-6 text-sm font-medium text-slate-600 hover:border-indigo-400 hover:bg-indigo-50/40">
                 <Upload className="size-5" aria-hidden />
                 연습 영상 고르기
-                <span className="text-xs font-normal text-slate-400">그 장면만 찍은 짧은 영상 (6분 이하)</span>
+                <span className="text-xs font-normal text-slate-500">그 장면만 찍은 짧은 영상 (6분 이하)</span>
                 <input
                   type="file"
                   accept="video/*,.mp4,.mov,.webm,.m4v"
@@ -304,7 +304,7 @@ function TakeCard({ practice }: { practice: PracticeSession }) {
             <label key={m.id} className="flex items-center gap-1.5">
               <input type="radio" name="practice-model" value={m.id} checked={model === m.id} onChange={() => setModel(m.id)} />
               {m.label}
-              {i === 0 && <span className="text-xs text-slate-400">(권장 · 빠르고 저렴)</span>}
+              {i === 0 && <span className="text-xs text-slate-500">(권장 · 빠르고 저렴)</span>}
             </label>
           ))}
         </fieldset>
@@ -396,7 +396,7 @@ function ResultView({
             {criterionLabel} <b className="text-slate-900">{result.score}점</b>
           </span>
         )}
-        <span className="ml-auto text-xs text-slate-400" title={COST_NOTE}>
+        <span className="ml-auto text-xs text-slate-500" title={COST_NOTE}>
           {meta.mock ? "모의 결과" : modelLabel(meta.model)}
           {costUsd !== null && ` · 약 ${formatUsd(costUsd)}`}
         </span>
@@ -466,13 +466,13 @@ function AttemptList({ practice, targetKey }: { practice: PracticeSession; targe
       <ol className="divide-y divide-slate-100">
         {attempts.map((a, i) => (
           <li key={a.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-5 py-3 text-sm">
-            <span className="w-12 shrink-0 font-semibold text-slate-400">{i + 1}회</span>
+            <span className="w-12 shrink-0 font-semibold text-slate-500">{i + 1}회</span>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${VERDICT_META[a.verdict].className}`}>
               {VERDICT_META[a.verdict].label}
             </span>
             {a.score !== null && <span className="shrink-0 text-xs text-slate-500">{a.score}점</span>}
             <span className="min-w-0 flex-1 text-slate-700">{a.summary}</span>
-            <span className="shrink-0 text-xs text-slate-400">{fmtWhen(a.createdAt)}</span>
+            <span className="shrink-0 text-xs text-slate-500">{fmtWhen(a.createdAt)}</span>
           </li>
         ))}
       </ol>
