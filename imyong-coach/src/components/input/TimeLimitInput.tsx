@@ -47,7 +47,7 @@ export function TimeLimitInput() {
               aria-pressed={t.preparedMin === 4 && t.instantMin === 5}
               onClick={() => setTimeLimits({ preparedMin: 4, instantMin: 5 })}
               className={clsx(
-                "rounded-full px-2.5 py-1 font-medium ring-1 transition-colors",
+                "rounded-full px-2.5 py-2 font-medium ring-1 sm:py-1 transition-colors",
                 t.preparedMin === 4 && t.instantMin === 5
                   ? "bg-indigo-600 text-white ring-indigo-600"
                   : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
@@ -141,7 +141,7 @@ function MinuteField({
             aria-pressed={value === p}
             onClick={() => onChange(value === p ? null : p)}
             className={clsx(
-              "rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition-colors",
+              "rounded-full px-2.5 py-2 text-xs font-medium ring-1 sm:py-1 transition-colors",
               value === p ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
             )}
           >

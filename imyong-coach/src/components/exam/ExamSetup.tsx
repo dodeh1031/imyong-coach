@@ -69,7 +69,7 @@ function NumberField({
             onClick={() => onChange(p)}
             aria-pressed={value === p}
             className={clsx(
-              "rounded-md px-2 py-1 text-xs font-medium",
+              "rounded-md px-2 py-2 text-xs font-medium sm:py-1",
               value === p ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
             )}
           >

@@ -187,6 +187,7 @@ function SavedRecordDashboard({ viewing }: { viewing: ViewingRecord }) {
         ref={fileInput}
         type="file"
         accept="video/*,.mov,.mp4,.webm"
+        aria-label="연습 영상 파일 고르기"
         className="sr-only"
         tabIndex={-1}
         onChange={(e) => {

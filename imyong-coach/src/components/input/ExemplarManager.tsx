@@ -34,7 +34,7 @@ export function ExemplarManager() {
             <ul className="space-y-1.5">
               {list.map((e) => (
                 <li key={e.id} className="flex items-start gap-2 rounded-lg bg-amber-50/60 px-3 py-2 ring-1 ring-amber-100">
-                  <span className="shrink-0 rounded bg-white px-1.5 py-px text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
+                  <span className="shrink-0 rounded bg-white px-1.5 py-px text-xs font-medium text-amber-800 ring-1 ring-amber-200">
                     {e.kind === "segment" ? "구간 피드백" : MODE_META[mode].alternativeLabel}
                   </span>
                   <span className="min-w-0 flex-1 text-xs leading-relaxed text-slate-700">{exemplarTitle(e)}</span>

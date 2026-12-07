@@ -174,6 +174,7 @@ export function HistoryPage() {
             ref={importRef}
             type="file"
             accept="application/json,.json"
+            aria-label="백업 파일(.json) 고르기"
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => {

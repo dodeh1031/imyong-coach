@@ -125,7 +125,7 @@ export function ScoreTrendChart({ points, onOpen }: { points: TrendPoint[]; onOp
           </p>
           <p className="mt-0.5 text-slate-500">{hovered.dateLabel}</p>
           <p className="truncate text-slate-600">{hovered.title}</p>
-          {onOpen && <p className="mt-1 text-[11px] text-indigo-600">클릭하면 이 기록을 열어요</p>}
+          {onOpen && <p className="mt-1 text-xs text-indigo-600">클릭하면 이 기록을 열어요</p>}
         </div>
       )}
     </div>
