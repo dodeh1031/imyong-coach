@@ -35,7 +35,7 @@ export function PracticeButton({ target }: { target: PracticeTarget }) {
       {last && (
         <span className="text-xs text-slate-500">
           다시 연습 {attempts.length}회 · 최근{" "}
-          <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium ring-1 ${VERDICT_META[last.verdict].className}`}>
+          <span className={`rounded-full px-1.5 py-0.5 text-xs font-medium ring-1 ${VERDICT_META[last.verdict].className}`}>
             {VERDICT_META[last.verdict].label}
           </span>
         </span>

@@ -47,14 +47,14 @@ export function AdvancedSettings() {
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={PANEL_ID}
-        className="flex w-full flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl px-1 py-1 text-left hover:bg-slate-50"
+        className="flex w-full flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl px-1 py-2.5 text-left hover:bg-slate-50 sm:py-1"
       >
         <Settings2 className="size-4 text-slate-500" aria-hidden />
         <span className="text-sm font-medium text-slate-700">고급 설정</span>
         <span className="hidden text-xs text-slate-400 sm:inline">점수 안정화 · 연결 점검 · AI 요청 사항 · 모범 예시</span>
         <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           {chips.map((c) => (
-            <span key={c.label} className={clsx("rounded-full px-2 py-0.5 text-[11px] font-medium ring-1", TONE[c.tone])}>
+            <span key={c.label} className={clsx("rounded-full px-2 py-0.5 text-xs font-medium ring-1", TONE[c.tone])}>
               {c.label}
             </span>
           ))}

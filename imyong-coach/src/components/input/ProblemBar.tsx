@@ -200,7 +200,7 @@ export function ProblemBar() {
               type="button"
               onClick={() => setPanel(panel === "list" ? "none" : "list")}
               aria-expanded={panel === "list"}
-              className="rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+              className="rounded-lg bg-white px-2.5 py-2.5 text-xs font-medium text-slate-700 sm:py-1.5 ring-1 ring-slate-200 hover:bg-slate-50"
             >
               보관함에서 불러오기 ({modeProblems.length})
             </button>
@@ -212,7 +212,7 @@ export function ProblemBar() {
                 setPanel(panel === "save" ? "none" : "save");
               }}
               title={hasInput ? undefined : "문제 글을 적거나 문제지를 첨부하면 보관할 수 있어요"}
-              className="flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+              className="flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-2.5 text-xs sm:py-1.5 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               <Save className="size-3.5" aria-hidden /> 이 문제 보관하기
             </button>

@@ -11,7 +11,7 @@ export function NavLink({ href, children }: { href: "/" | "/exam" | "/report" | 
       href={href}
       aria-current={active ? "page" : undefined}
       className={clsx(
-        "rounded-md px-3 py-1.5 font-medium transition-colors",
+        "inline-flex min-h-10 items-center rounded-md px-3 py-1.5 font-medium transition-colors sm:min-h-0",
         active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
       )}
     >

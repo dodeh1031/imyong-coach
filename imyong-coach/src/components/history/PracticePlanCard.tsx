@@ -118,9 +118,9 @@ export function PracticePlanCard({
                         )}
                       </span>
                       {f.persistentWeak && (
-                        <span className="rounded bg-rose-50 px-1.5 py-px text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">계속 낮음</span>
+                        <span className="rounded bg-rose-50 px-1.5 py-px text-xs font-semibold text-rose-700 ring-1 ring-rose-200">계속 낮음</span>
                       )}
-                      {f.flagged > 0 && <span className="rounded bg-amber-50 px-1.5 py-px text-[11px] text-amber-800 ring-1 ring-amber-200">장면 지적 {f.flagged}회</span>}
+                      {f.flagged > 0 && <span className="rounded bg-amber-50 px-1.5 py-px text-xs text-amber-800 ring-1 ring-amber-200">장면 지적 {f.flagged}회</span>}
                     </div>
                     {f.tip && (
                       <p className="mt-1.5 flex gap-1.5 text-sm leading-relaxed text-slate-700">
@@ -161,7 +161,7 @@ export function PracticePlanCard({
               <ul className="mt-2 space-y-1.5">
                 {plan.unresolved.items.map((item) => (
                   <li key={item.id} className="flex items-start gap-2 text-sm">
-                    <span className={`mt-0.5 shrink-0 rounded-full px-1.5 py-px text-[11px] font-medium ring-1 ${FOLLOW_UP_STATUS_META[item.status].className}`}>
+                    <span className={`mt-0.5 shrink-0 rounded-full px-1.5 py-px text-xs font-medium ring-1 ${FOLLOW_UP_STATUS_META[item.status].className}`}>
                       {FOLLOW_UP_STATUS_META[item.status].label}
                     </span>
                     <span className="text-slate-700">{item.point}</span>
@@ -177,7 +177,7 @@ export function PracticePlanCard({
               <ul className="mt-2 space-y-1.5">
                 {plan.practiceAgain.map((p) => (
                   <li key={`${p.recordId}-${p.targetKey}`} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className={`shrink-0 rounded-full px-1.5 py-px text-[11px] font-medium ring-1 ${VERDICT_META[p.verdict].className}`}>
+                    <span className={`shrink-0 rounded-full px-1.5 py-px text-xs font-medium ring-1 ${VERDICT_META[p.verdict].className}`}>
                       {VERDICT_META[p.verdict].label}
                     </span>
                     <span className="min-w-0 flex-1 text-slate-700">
@@ -224,7 +224,7 @@ export function PracticePlanCard({
               ))}
             </ul>
           )}
-          <p className="mt-3 text-[11px] text-slate-400">체크 표시는 이 컴퓨터에만 저장되고, 새 주가 되면 새로 시작해요.</p>
+          <p className="mt-3 text-xs text-slate-400">체크 표시는 이 컴퓨터에만 저장되고, 새 주가 되면 새로 시작해요.</p>
         </section>
       </div>
     </Card>

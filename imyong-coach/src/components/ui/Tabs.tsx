@@ -73,7 +73,7 @@ export function Tabs<T extends string>({
         return (
           <Fragment key={tab.id}>
             {i === firstMore && (
-              <span className="flex items-center gap-1 pl-1 pr-0.5 text-[11px] font-medium text-slate-500" aria-hidden>
+              <span className="flex items-center gap-1 pl-1 pr-0.5 text-xs font-medium text-slate-500" aria-hidden>
                 <span className="h-4 w-px bg-slate-300" />
                 {moreLabel}
               </span>
@@ -96,7 +96,7 @@ export function Tabs<T extends string>({
               }}
               className={clsx(
                 "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors",
-                more ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm",
+                more ? "px-2.5 py-2 text-xs sm:py-1" : "px-3 py-2.5 text-sm sm:py-1.5",
                 selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800",
               )}
             >

@@ -111,7 +111,7 @@ function ErrorInfoCopy({ info }: { info: string }) {
       </div>
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="mt-2">
         <summary className="cursor-pointer select-none text-slate-500">복사될 내용 보기</summary>
-        <pre className="mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-slate-50 p-2 font-mono text-[11px] leading-relaxed text-slate-700">
+        <pre className="mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-slate-50 p-2 font-mono text-xs leading-relaxed text-slate-700">
           {info}
         </pre>
       </details>

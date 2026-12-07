@@ -220,7 +220,7 @@ export function CriterionTrendCard({
                     <tr className="group">
                       <th scope="row" className="sticky left-0 z-[1] min-w-[9rem] bg-white px-3 py-1 text-left font-normal group-hover:bg-slate-50">
                         <span className="text-slate-800">{row.label}</span>
-                        {sort !== "rubric" && <span className="block text-[11px] text-slate-400">{row.areaLabel}</span>}
+                        {sort !== "rubric" && <span className="block text-xs text-slate-400">{row.areaLabel}</span>}
                         {row.persistentWeak && (
                           <span className="ml-1.5 inline-block rounded bg-rose-50 px-1 py-px text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200">
                             계속 낮음
@@ -287,12 +287,12 @@ export function CriterionTrendCard({
             {tip.row.evidence[tip.col]?.text && (
               <p className="mt-1 line-clamp-4 text-slate-600">
                 {tip.row.evidence[tip.col].at && (
-                  <span className="mr-1 font-mono text-[11px] text-indigo-600">{tip.row.evidence[tip.col].at}</span>
+                  <span className="mr-1 font-mono text-xs text-indigo-600">{tip.row.evidence[tip.col].at}</span>
                 )}
                 {tip.row.evidence[tip.col].text}
               </p>
             )}
-            <p className="mt-1 text-[11px] text-indigo-600">누르면 이 기록을 열어요</p>
+            <p className="mt-1 text-xs text-indigo-600">누르면 이 기록을 열어요</p>
           </div>
         )}
       </div>
@@ -369,7 +369,7 @@ function Highlight({
               </span>
             </li>
           ))}
-          {more > 0 && <li className="text-[11px] text-slate-500">외 {more}개 — 아래 표에서 &lsquo;계속 낮음&rsquo; 표시를 확인하세요</li>}
+          {more > 0 && <li className="text-xs text-slate-500">외 {more}개 — 아래 표에서 &lsquo;계속 낮음&rsquo; 표시를 확인하세요</li>}
         </ul>
       )}
     </div>

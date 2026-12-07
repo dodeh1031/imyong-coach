@@ -76,7 +76,7 @@ export function PromptSummary({
                         <FileText className="size-6 text-rose-500" aria-hidden /> PDF
                       </a>
                     )}
-                    <p className="truncate px-1.5 py-1 text-[11px] text-slate-500" title={att.file.name}>
+                    <p className="truncate px-1.5 py-1 text-xs text-slate-500" title={att.file.name}>
                       {i + 1}. {att.file.name}
                     </p>
                   </li>
