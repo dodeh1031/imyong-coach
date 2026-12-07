@@ -96,7 +96,7 @@ export function RecoveryWatcher() {
           aria-hidden
         />
         <p className="flex-1 text-slate-700">{notice.text}</p>
-        <button type="button" onClick={() => setNotice(null)} aria-label="알림 닫기" className="rounded p-0.5 text-slate-400 hover:text-slate-600">
+        <button type="button" onClick={() => setNotice(null)} aria-label="알림 닫기" className="rounded p-0.5 text-slate-500 hover:text-slate-600">
           <X className="size-4" />
         </button>
       </div>

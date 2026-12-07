@@ -1,3 +1,4 @@
+import { markBackupDone } from "@/lib/backupReminder";
 import { timeStamp } from "@/lib/format";
 import { HISTORY_FILE_APP, type HistoryRecord } from "@/lib/history/types";
 import * as problemsDb from "@/lib/problems/db";
@@ -56,6 +57,7 @@ export async function buildFullBackup(records: HistoryRecord[]): Promise<string>
 
 export async function downloadFullBackup(records: HistoryRecord[]) {
   downloadBlob(new Blob([await buildFullBackup(records)], { type: "application/json" }), `imyong-history-${timeStamp()}.json`);
+  markBackupDone(); // 백업 알림이 마지막 백업 시각을 알 수 있게
 }
 
 export interface BackupExtrasResult {

@@ -27,9 +27,9 @@ export function RubricTable({ rubric, scores }: { rubric: Rubric; scores: Rubric
                 </span>
                 <span className="shrink-0 text-right tabular-nums">
                   <span className={`text-lg font-bold ${TONE_CLASS[toneFor5(avg)].text}`}>{avg.toFixed(1)}</span>
-                  <span className="text-sm text-slate-400"> / {SCORE_MAX}</span>
+                  <span className="text-sm text-slate-500"> / {SCORE_MAX}</span>
                 </span>
-                <span className="text-slate-400 transition-transform group-open:rotate-90" aria-hidden>
+                <span className="text-slate-500 transition-transform group-open:rotate-90" aria-hidden>
                   ›
                 </span>
               </summary>
@@ -49,13 +49,13 @@ export function RubricTable({ rubric, scores }: { rubric: Rubric; scores: Rubric
                             <span className="flex flex-col items-end gap-0.5">
                               <ScorePips score={result.score} />
                               {result.runs && result.runs.length > 1 && (
-                                <span className="text-xs tabular-nums text-slate-400" title="점수 안정화: 각 채점의 점수">
+                                <span className="text-xs tabular-nums text-slate-500" title="점수 안정화: 각 채점의 점수">
                                   {result.runs.length}회 채점: {result.runs.join(" · ")}
                                 </span>
                               )}
                             </span>
                           ) : (
-                            <span className="text-xs text-slate-400" title="이 기준이 추가되기 전에 분석한 기록이에요">
+                            <span className="text-xs text-slate-500" title="이 기준이 추가되기 전에 분석한 기록이에요">
                               기록 없음
                             </span>
                           )}
@@ -85,7 +85,7 @@ export function RubricTable({ rubric, scores }: { rubric: Rubric; scores: Rubric
             </div>
           ))}
         </dl>
-        <p className="mt-1.5 text-xs text-slate-400">기준 참고: {rubric.source}</p>
+        <p className="mt-1.5 text-xs text-slate-500">기준 참고: {rubric.source}</p>
       </div>
     </Card>
   );

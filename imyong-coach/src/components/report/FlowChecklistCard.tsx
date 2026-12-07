@@ -28,11 +28,11 @@ export function FlowChecklistCard({ checklist }: { checklist: Record<string, Flo
               <summary className="flex cursor-pointer list-none items-center gap-2 bg-slate-50/70 px-5 py-2.5 text-sm font-semibold">
                 {group.label}
                 {allNa ? (
-                  <span className="text-xs font-normal text-slate-400">해당 없음</span>
+                  <span className="text-xs font-normal text-slate-500">해당 없음</span>
                 ) : (
                   missing > 0 && <span className="text-xs font-medium text-rose-600">빠짐 {missing}</span>
                 )}
-                <span className="ml-auto text-slate-400 transition-transform group-open:rotate-90" aria-hidden>
+                <span className="ml-auto text-slate-500 transition-transform group-open:rotate-90" aria-hidden>
                   ›
                 </span>
               </summary>
@@ -50,7 +50,7 @@ export function FlowChecklistCard({ checklist }: { checklist: Record<string, Flo
                         {meta.mark}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className={clsx("text-sm", status === "na" ? "text-slate-400" : "text-slate-800")}>{item.label}</p>
+                        <p className={clsx("text-sm", status === "na" ? "text-slate-500" : "text-slate-800")}>{item.label}</p>
                         {result?.note && <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{result.note}</p>}
                       </div>
                       {result && <TimestampButton start={result.at} />}

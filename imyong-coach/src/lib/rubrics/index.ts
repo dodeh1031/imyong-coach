@@ -49,9 +49,9 @@ export function toneFor5(score: number): Tone {
 }
 
 export const TONE_CLASS: Record<Tone, { text: string; bg: string; stroke: string }> = {
-  excellent: { text: "text-emerald-600", bg: "bg-emerald-500", stroke: "stroke-emerald-500" },
+  excellent: { text: "text-emerald-700", bg: "bg-emerald-500", stroke: "stroke-emerald-500" },
   good: { text: "text-indigo-600", bg: "bg-indigo-500", stroke: "stroke-indigo-500" },
-  fair: { text: "text-sky-600", bg: "bg-sky-500", stroke: "stroke-sky-500" },
-  weak: { text: "text-amber-600", bg: "bg-amber-500", stroke: "stroke-amber-500" },
+  fair: { text: "text-sky-700", bg: "bg-sky-500", stroke: "stroke-sky-500" },
+  weak: { text: "text-amber-700", bg: "bg-amber-500", stroke: "stroke-amber-500" },
   poor: { text: "text-rose-600", bg: "bg-rose-500", stroke: "stroke-rose-500" },
 };

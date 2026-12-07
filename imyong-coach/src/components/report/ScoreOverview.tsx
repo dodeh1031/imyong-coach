@@ -49,7 +49,7 @@ export function ScoreOverview({ report, rubric }: { report: AnalysisReport; rubr
                 <span className="font-medium">{area.label}</span>
                 <span className="tabular-nums">
                   <span className="font-bold">{avg.toFixed(1)}</span>
-                  <span className="text-slate-400"> / {SCORE_MAX}</span>
+                  <span className="text-slate-500"> / {SCORE_MAX}</span>
                 </span>
               </div>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">

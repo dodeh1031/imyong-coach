@@ -162,7 +162,7 @@ function SelfScoreForm({
             onChange={(e) => setMemo(e.target.value)}
             rows={2}
             placeholder="예) 2번 문항에서 시간이 부족했다. 도입이 길었던 것 같다."
-            className="w-full resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="w-full resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
           />
         </label>
         {error && <p className="text-sm text-rose-600">저장하지 못했어요: {error}</p>}
@@ -235,7 +235,7 @@ function SelfScoreComparison({
           <span className="flex items-center gap-1.5">
             <span className="size-2.5 rounded-full" style={{ background: AI_COLOR }} aria-hidden /> AI
           </span>
-          <span className="text-slate-400">영역 점수(1~5)</span>
+          <span className="text-slate-500">영역 점수(1~5)</span>
         </p>
         <ul className="space-y-3">
           {cmp.areas.map((a) => (
@@ -305,7 +305,7 @@ function GapList({ title, rows, up }: { title: string; rows: ReturnType<typeof c
     <div>
       <h3 className="mb-1.5 text-sm font-semibold">{title}</h3>
       {rows.length === 0 ? (
-        <p className="text-xs text-slate-400">없음</p>
+        <p className="text-xs text-slate-500">없음</p>
       ) : (
         <ul className="space-y-1 text-sm">
           {rows.map((r) => (
@@ -322,7 +322,7 @@ function GapList({ title, rows, up }: { title: string; rows: ReturnType<typeof c
 }
 
 function DiffBadge({ diff }: { diff: number }) {
-  if (diff === 0) return <span className="text-xs text-slate-400">같음</span>;
+  if (diff === 0) return <span className="text-xs text-slate-500">같음</span>;
   return (
     <span className={clsx("inline-flex items-center gap-0.5 text-xs font-medium tabular-nums", Math.abs(diff) >= 2 ? "text-rose-600" : "text-slate-600")}>
       {diff > 0 ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />}

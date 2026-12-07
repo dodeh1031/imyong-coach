@@ -56,17 +56,27 @@ export function AdvancedSettings() {
       >
         <Settings2 className="size-4 text-slate-500" aria-hidden />
         <span className="text-sm font-medium text-slate-700">고급 설정</span>
-        <span className="hidden text-xs text-slate-400 sm:inline">점수 흔들림 줄이기 · 연결 확인 · AI에게 바라는 점 · 모범 예시</span>
+        <span className="hidden text-xs text-slate-500 sm:inline">점수 흔들림 줄이기 · 연결 확인 · AI에게 바라는 점 · 모범 예시</span>
         <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           {chips.map((c) => (
             <span key={c.label} title={c.hint} className={clsx("rounded-full px-2 py-0.5 text-xs font-medium ring-1", TONE[c.tone])}>
               {c.label}
             </span>
           ))}
-          <ChevronDown className={clsx("size-4 text-slate-400 transition-transform", open && "rotate-180")} aria-hidden />
+          <ChevronDown className={clsx("size-4 text-slate-500 transition-transform", open && "rotate-180")} aria-hidden />
         </span>
       </button>
       <div id={PANEL_ID} hidden={!open} className="mt-3 space-y-4 rounded-xl bg-slate-50/70 p-4 ring-1 ring-slate-100">
+        {/* 제목 줄의 작은 표시가 무슨 뜻인지 — 마우스를 못 올리는 터치 화면에서도 읽을 수 있게 글로 */}
+        {chips.length > 0 && (
+          <ul aria-label="지금 설정 상태" className="space-y-1 text-xs text-slate-600">
+            {chips.map((c) => (
+              <li key={c.label}>
+                <b className="font-semibold text-slate-700">{c.label}</b> — {c.hint}
+              </li>
+            ))}
+          </ul>
+        )}
         <StabilizeToggle />
         <ConnectionCheck />
         <div className="border-t border-slate-200/70 pt-4">

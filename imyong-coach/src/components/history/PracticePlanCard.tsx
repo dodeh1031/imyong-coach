@@ -181,7 +181,7 @@ export function PracticePlanCard({
                       {VERDICT_META[p.verdict].label}
                     </span>
                     <span className="min-w-0 flex-1 text-slate-700">
-                      {p.label} <span className="text-xs text-slate-400">· {p.attempts}회 연습</span>
+                      {p.label} <span className="text-xs text-slate-500">· {p.attempts}회 연습</span>
                     </span>
                     {p.scene && (
                       <button
@@ -218,13 +218,13 @@ export function PracticePlanCard({
                 <li key={c.id}>
                   <label className="flex cursor-pointer items-start gap-2 text-sm">
                     <input type="checkbox" checked={checked.has(c.id)} onChange={() => toggle(c.id)} className="mt-0.5 size-4 accent-indigo-600" />
-                    <span className={clsx(checked.has(c.id) ? "text-slate-400 line-through" : "text-slate-700")}>{c.text}</span>
+                    <span className={clsx(checked.has(c.id) ? "text-slate-500 line-through" : "text-slate-700")}>{c.text}</span>
                   </label>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-3 text-xs text-slate-400">체크 표시는 이 컴퓨터에만 저장되고, 새 주가 되면 새로 시작해요.</p>
+          <p className="mt-3 text-xs text-slate-500">체크 표시는 이 컴퓨터에만 저장되고, 새 주가 되면 새로 시작해요.</p>
         </section>
       </div>
     </Card>

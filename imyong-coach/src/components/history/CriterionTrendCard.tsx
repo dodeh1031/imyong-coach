@@ -189,7 +189,7 @@ export function CriterionTrendCard({
                       className="w-full rounded px-1 py-0.5 leading-tight hover:bg-slate-100"
                     >
                       <span className="block font-semibold text-slate-700">{visibleRounds[i]}회</span>
-                      <span className="block text-[10px] font-normal text-slate-400">{fmtDay(r.createdAt)}</span>
+                      <span className="block text-[10px] font-normal text-slate-500">{fmtDay(r.createdAt)}</span>
                     </button>
                   </th>
                 ))}
@@ -220,7 +220,7 @@ export function CriterionTrendCard({
                     <tr className="group">
                       <th scope="row" className="sticky left-0 z-[1] min-w-[9rem] bg-white px-3 py-1 text-left font-normal group-hover:bg-slate-50">
                         <span className="text-slate-800">{row.label}</span>
-                        {sort !== "rubric" && <span className="block text-xs text-slate-400">{row.areaLabel}</span>}
+                        {sort !== "rubric" && <span className="block text-xs text-slate-500">{row.areaLabel}</span>}
                         {row.persistentWeak && (
                           <span className="ml-1.5 inline-block rounded bg-rose-50 px-1 py-px text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200">
                             계속 낮음
@@ -231,7 +231,7 @@ export function CriterionTrendCard({
                         <td key={visible[ci].id} className="p-0 text-center">
                           {v === null ? (
                             <span
-                              className="block h-8 min-w-9 leading-8 text-slate-300"
+                              className="block h-8 min-w-9 leading-8 text-slate-500"
                               title="이 기록에는 없는 기준이에요 (채점표가 바뀌기 전 기록)"
                             >
                               –
@@ -253,10 +253,10 @@ export function CriterionTrendCard({
                         </td>
                       ))}
                       <td className="px-2 text-right tabular-nums">
-                        {row.latest !== null ? <b>{row.latest}</b> : <span className="text-slate-300">–</span>}
+                        {row.latest !== null ? <b>{row.latest}</b> : <span className="text-slate-500">–</span>}
                       </td>
                       <td className="px-3 text-right text-xs tabular-nums">
-                        {row.change !== null ? <Delta value={row.change} compact /> : <span className="text-slate-300">–</span>}
+                        {row.change !== null ? <Delta value={row.change} compact /> : <span className="text-slate-500">–</span>}
                       </td>
                     </tr>
                   </Fragment>

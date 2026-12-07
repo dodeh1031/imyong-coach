@@ -29,7 +29,7 @@ export function AlternativeList({ alternatives, mode }: { alternatives: Alternat
           <li key={`${alt.at}-${i}`} className="break-inside-avoid rounded-xl border border-slate-200 p-4">
             <div className="mb-3 flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <span className="text-xs font-semibold text-slate-400">제안 {i + 1}</span>
+                <span className="text-xs font-semibold text-slate-500">제안 {i + 1}</span>
                 {alt.context && <p className="mt-0.5 text-xs text-slate-500">상황: {alt.context}</p>}
               </div>
               <TimestampButton start={alt.at} />

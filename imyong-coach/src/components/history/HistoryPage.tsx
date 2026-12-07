@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Tabs } from "@/components/ui/Tabs";
+import { BackupReminder } from "@/components/history/BackupReminder";
 import { CriterionTrendCard } from "@/components/history/CriterionTrendCard";
 import { Delta } from "@/components/history/Delta";
 import { PracticePlanCard } from "@/components/history/PracticePlanCard";
@@ -203,6 +204,7 @@ export function HistoryPage() {
       </div>
 
       <FolderSyncHint />
+      <BackupReminder records={records} />
 
       {notice && (
         <p
@@ -346,7 +348,7 @@ export function HistoryPage() {
                                 <b>{now.toFixed(1)}</b>
                               </td>
                               <td className="px-5 py-3 text-right text-xs tabular-nums">
-                                {values.length > 1 ? <Delta value={now - values[0]} digits={1} /> : <span className="text-slate-300">–</span>}
+                                {values.length > 1 ? <Delta value={now - values[0]} digits={1} /> : <span className="text-slate-500">–</span>}
                               </td>
                             </tr>
                           );
@@ -370,7 +372,7 @@ export function HistoryPage() {
                       const grade = toneFor100(overall);
                       return (
                         <li key={record.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                          <span className="w-10 shrink-0 text-sm font-semibold text-slate-400">{round}회</span>
+                          <span className="w-10 shrink-0 text-sm font-semibold text-slate-500">{round}회</span>
                           {/* 최소 폭: 휴대폰에서 날짜·정보가 한 단어씩 세로로 쌓이지 않고 점수·버튼이 아래 줄로 */}
                           <div className="min-w-[12rem] flex-1">
                             <p className="truncate font-medium">{record.title}</p>
@@ -407,7 +409,7 @@ export function HistoryPage() {
                           )}
                           <span className="w-24 shrink-0 text-right">
                             <b className="text-lg tabular-nums">{overall}</b>
-                            <span className="text-sm text-slate-400">점 </span>
+                            <span className="text-sm text-slate-500">점 </span>
                             <span className={clsx("text-xs font-semibold", TONE_CLASS[grade.tone].text)}>{grade.label}</span>
                           </span>
                           <div className="flex shrink-0 gap-1">
@@ -433,7 +435,7 @@ export function HistoryPage() {
                                 onClick={() => void handleRemoveVideo(record)}
                                 aria-label={`${round}회 기록 영상만 지우기`}
                                 title="영상만 지우기 (리포트·점수는 남음)"
-                                className="rounded-lg p-1.5 text-slate-400 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-700"
+                                className="rounded-lg p-1.5 text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-700"
                               >
                                 <VideoOff className="size-4" />
                               </button>
@@ -443,7 +445,7 @@ export function HistoryPage() {
                               onClick={() => void handleDelete(record)}
                               aria-label={`${round}회 기록 삭제`}
                               title="삭제"
-                              className="rounded-lg p-1.5 text-slate-400 ring-1 ring-slate-200 hover:bg-rose-50 hover:text-rose-600"
+                              className="rounded-lg p-1.5 text-slate-500 ring-1 ring-slate-200 hover:bg-rose-50 hover:text-rose-600"
                             >
                               <Trash2 className="size-4" />
                             </button>

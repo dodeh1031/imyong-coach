@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { scrollBehavior } from "@/lib/motion";
 
 export interface TabItem<T extends string> {
   id: T;
@@ -73,7 +74,7 @@ export function Tabs<T extends string>({
         return (
           <Fragment key={tab.id}>
             {i === firstMore && (
-              <span className="flex items-center gap-1 pl-1 pr-0.5 text-xs font-medium text-slate-500" aria-hidden>
+              <span className="flex items-center gap-1 pl-1 pr-0.5 text-xs font-medium text-slate-600" aria-hidden>
                 <span className="h-4 w-px bg-slate-300" />
                 {moreLabel}
               </span>
@@ -92,12 +93,12 @@ export function Tabs<T extends string>({
               data-group={more ? "more" : "main"}
               onClick={(e) => {
                 onChange(tab.id);
-                e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+                e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: scrollBehavior() });
               }}
               className={clsx(
                 "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors",
                 more ? "px-2.5 py-2 text-xs sm:py-1" : "px-3 py-2.5 text-sm sm:py-1.5",
-                selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800",
+                selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-800",
               )}
             >
               {tab.label}
@@ -105,7 +106,7 @@ export function Tabs<T extends string>({
                 <span
                   className={clsx(
                     "rounded-full px-1.5 text-xs tabular-nums",
-                    selected ? "bg-indigo-50 text-indigo-700" : "bg-slate-200 text-slate-500",
+                    selected ? "bg-indigo-50 text-indigo-700" : "bg-slate-200 text-slate-700",
                   )}
                 >
                   {tab.count}

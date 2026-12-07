@@ -13,7 +13,7 @@ export default async function run(t) {
   t.step("1. 여러 개 첨부 (큰 사진은 줄임)");
   await page.goto(`${t.base}/`);
   await page.setInputFiles(fileInput, [t.assets.photo, t.assets.pdf]);
-  await page.waitForFunction(() => document.querySelectorAll("section ul > li img, section ul > li svg").length >= 2);
+  await tiles().locator("img, svg").nth(1).waitFor(); // 첨부 카드 안의 미리보기 2개
   t.ok((await tiles().count()) === 2, "2 attachments listed");
   const sizes = await page.evaluate(() =>
     Promise.all([...document.querySelectorAll("section ul > li img")].map(async (img) => (await (await fetch(img.src)).blob()).size)),
@@ -29,7 +29,8 @@ export default async function run(t) {
     dt.items.add(new File([bytes], "capture-page2.png", { type: "image/png" }));
     document.querySelector("#prompt-text").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
   }, png);
-  await page.waitForFunction(() => document.querySelectorAll("section ul > li").length >= 3, null, { timeout: 5000 }).catch(() => {});
+  // 첨부 카드(tiles) 안에서만 기다림 — 화면 전체의 `section ul > li`는 다른 목록(고급 설정의 상태 설명 등)까지 세어 붙여넣기가 끝나기 전에 통과해 버림
+  await tiles().nth(2).waitFor({ timeout: 5000 }).catch(() => {});
   t.ok((await tiles().count()) === 3, "pasted screenshot attached");
   await page.setInputFiles(fileInput, [t.assets.txt]);
   await visible("text=사진이나 PDF가 아니라서 뺐어요").waitFor();

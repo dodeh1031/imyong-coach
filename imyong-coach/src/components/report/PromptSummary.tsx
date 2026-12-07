@@ -36,7 +36,7 @@ export function PromptSummary({
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium">
         <FileText className="size-4 text-indigo-600" aria-hidden />
         {mode === "demo" ? "입력한 수업 조건" : "입력한 면접 문항"}
-        <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs font-normal text-slate-500">
+        <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs font-normal text-slate-600">
           {MODE_META[mode].label}
         </span>
       </summary>
@@ -49,7 +49,7 @@ export function PromptSummary({
           </p>
         )}
         {empty ? (
-          <p className="text-sm text-slate-400">입력한 문제가 없습니다. 영상만으로 분석합니다.</p>
+          <p className="text-sm text-slate-500">입력한 문제가 없습니다. 영상만으로 분석합니다.</p>
         ) : (
           <>
             {text.trim() && (

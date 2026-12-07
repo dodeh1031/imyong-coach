@@ -151,7 +151,7 @@ function Check({
   optional?: boolean;
 }) {
   return (
-    <li className={clsx("flex items-center gap-1.5", done ? "text-slate-700" : "text-slate-400")}>
+    <li className={clsx("flex items-center gap-1.5", done ? "text-slate-700" : "text-slate-500")}>
       {done ? (
         <CircleCheck className="size-4 text-emerald-500" aria-hidden />
       ) : (

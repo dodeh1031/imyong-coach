@@ -322,7 +322,7 @@ function SaveForm({
           <input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} className="mt-0.5" />
           <span>
             같은 문제로 보이는 지난 기록 {candidates.length}개도 이 문제로 묶기
-            <span className="block text-slate-400">
+            <span className="block text-slate-500">
               {candidates.map((r) => fmtDay(r.createdAt)).join(", ")} · 연습 횟수와 지난 피드백 비교에 쓰여요
             </span>
           </span>
@@ -402,7 +402,7 @@ function ProblemList({
         {problems.length > 5 && (
           <label className="relative">
             <span className="sr-only">문제 찾기</span>
-            <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
+            <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-slate-500" aria-hidden />
             <input
               type="search"
               value={query}
@@ -412,7 +412,7 @@ function ProblemList({
             />
           </label>
         )}
-        <button type="button" onClick={onClose} aria-label="보관함 닫기" className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+        <button type="button" onClick={onClose} aria-label="보관함 닫기" className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-600">
           <X className="size-4" />
         </button>
       </div>
@@ -482,7 +482,7 @@ function ProblemList({
                   }}
                   aria-label={`${p.title} 이름 바꾸기`}
                   title="이름 바꾸기"
-                  className="rounded-lg p-1.5 text-slate-400 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-700"
+                  className="rounded-lg p-1.5 text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-700"
                 >
                   <Pencil className="size-3.5" />
                 </button>
@@ -491,7 +491,7 @@ function ProblemList({
                   onClick={() => void remove(p)}
                   aria-label={`${p.title} 삭제`}
                   title="보관함에서 지우기"
-                  className="rounded-lg p-1.5 text-slate-400 ring-1 ring-slate-200 hover:bg-rose-50 hover:text-rose-600"
+                  className="rounded-lg p-1.5 text-slate-500 ring-1 ring-slate-200 hover:bg-rose-50 hover:text-rose-600"
                 >
                   <Trash2 className="size-3.5" />
                 </button>

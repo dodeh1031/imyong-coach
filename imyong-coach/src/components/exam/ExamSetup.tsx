@@ -149,7 +149,7 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
           <Archive className="size-4 text-indigo-600" aria-hidden /> 문제
         </label>
         {status !== "ready" && status !== "error" ? (
-          <p className="text-sm text-slate-400">문제 보관함을 불러오는 중…</p>
+          <p className="text-sm text-slate-500">문제 보관함을 불러오는 중…</p>
         ) : list.length === 0 && !inputOk ? (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             {MODE_META[mode].label} 문제가 보관함에 없어요.{" "}

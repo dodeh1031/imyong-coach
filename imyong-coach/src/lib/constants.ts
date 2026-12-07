@@ -52,11 +52,11 @@ export const FLOW_STATUS_META = {
   done: { mark: "○", label: "했음", className: "text-emerald-600" },
   partial: { mark: "△", label: "부분적으로", className: "text-amber-600" },
   missing: { mark: "×", label: "빠짐", className: "text-rose-600" },
-  na: { mark: "–", label: "해당 없음", className: "text-slate-300" },
+  na: { mark: "–", label: "해당 없음", className: "text-slate-500" },
 } as const;
 
 export const CHECK_STATUS_META = {
   pass: { label: "지킴", className: "text-emerald-600" },
   fail: { label: "보완 필요", className: "text-rose-600" },
-  na: { label: "확인 불가", className: "text-slate-400" },
+  na: { label: "확인 불가", className: "text-slate-500" },
 } as const;

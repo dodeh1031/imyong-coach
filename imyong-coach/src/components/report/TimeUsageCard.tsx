@@ -115,7 +115,7 @@ function InterviewTiming({
                     </span>
                     <span className="w-28 text-right tabular-nums text-slate-600">
                       {formatSeconds(d)}
-                      {perQ !== null && <span className="text-slate-400"> / 권장 {formatSeconds(perQ)}</span>}
+                      {perQ !== null && <span className="text-slate-500"> / 권장 {formatSeconds(perQ)}</span>}
                       {over && <span className="sr-only"> (권장 시간 초과)</span>}
                     </span>
                   </li>
@@ -126,7 +126,7 @@ function InterviewTiming({
         );
       })}
       {groups.length === 0 && <p className="text-sm text-slate-500">문항 구간 정보가 없어 문항별 시간을 계산할 수 없어요.</p>}
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-slate-500">
         {durationSec !== null && <>전체 영상 {formatSeconds(durationSec)} · </>}
         문항 시간은 AI가 표시한 시작·끝 기준이라 몇 초 차이가 날 수 있어요.
         {anyLimit && " 세로선은 문항별 권장 시간(답변 시간 ÷ 문항 수)입니다."}
@@ -155,7 +155,7 @@ function UsageRow({ label, usedSec, limitSec }: { label: string; usedSec: number
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
         <span>
           {label} <b className="tabular-nums">{formatSeconds(usedSec)}</b>
-          <span className="text-slate-400"> / 제한 {koreanDuration(limitSec)}</span>
+          <span className="text-slate-500"> / 제한 {koreanDuration(limitSec)}</span>
         </span>
         <span className={clsx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1", style.chip)}>
           <Icon className="size-3.5" aria-hidden /> {status.label}

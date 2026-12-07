@@ -87,7 +87,7 @@ export function FollowUpCard({ followUp, currentOverall }: { followUp: FollowUp;
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={clsx("rounded-full px-2 py-0.5 text-xs font-medium ring-1", meta.className)}>{meta.label}</span>
-                  <span className="text-xs text-slate-400">{item.source}</span>
+                  <span className="text-xs text-slate-500">{item.source}</span>
                 </div>
                 <p className="mt-1 text-sm font-medium text-slate-800">{item.point}</p>
                 <div className="mt-1.5 flex flex-wrap items-start gap-2">

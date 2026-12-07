@@ -18,7 +18,7 @@ export function ExemplarManager() {
       <summary className="flex cursor-pointer select-none items-center gap-1.5 text-sm font-medium text-slate-700">
         <Star className="size-4 text-amber-500" aria-hidden />
         모범 피드백 예시{" "}
-        <span className="font-normal text-slate-400">
+        <span className="font-normal text-slate-500">
           ({MODE_META[mode].label} · {list.length}/{EXEMPLAR_MAX}개{list.length > 0 && !on ? " · 사용 안 함" : ""})
         </span>
       </summary>
@@ -28,7 +28,7 @@ export function ExemplarManager() {
           참고해요(내용을 베끼지는 않아요). 예시 하나에 입력 토큰이 조금 늘어요.
         </p>
         {list.length === 0 ? (
-          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">아직 고른 예시가 없어요.</p>
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">아직 고른 예시가 없어요.</p>
         ) : (
           <>
             <ul className="space-y-1.5">
@@ -42,7 +42,7 @@ export function ExemplarManager() {
                     type="button"
                     onClick={() => useExemplarStore.getState().remove(mode, e.id)}
                     aria-label={`예시 빼기: ${exemplarTitle(e)}`}
-                    className="shrink-0 rounded p-0.5 text-slate-400 hover:text-rose-600"
+                    className="shrink-0 rounded p-0.5 text-slate-500 hover:text-rose-600"
                   >
                     <X className="size-3.5" />
                   </button>

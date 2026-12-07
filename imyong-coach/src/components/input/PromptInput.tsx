@@ -91,15 +91,15 @@ export function PromptInput() {
           onChange={(e) => setPromptText(e.target.value)}
           placeholder={MODE_META[mode].promptPlaceholder}
           rows={8}
-          className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm leading-relaxed placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm leading-relaxed placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
         />
-        <p className="mt-1 text-right text-xs text-slate-400">{promptText.length.toLocaleString()}자</p>
+        <p className="mt-1 text-right text-xs text-slate-500">{promptText.length.toLocaleString()}자</p>
       </div>
 
       <div>
         <p className="mb-1.5 text-sm font-medium text-slate-700">
           문제지 첨부{" "}
-          <span className="font-normal text-slate-400">
+          <span className="font-normal text-slate-500">
             (선택 · 사진·캡처·PDF {MAX_ATTACHMENTS}개까지{files.length ? ` · ${files.length}개 첨부됨` : ""})
           </span>
         </p>
@@ -179,7 +179,7 @@ export function PromptInput() {
               {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <ImagePlus className="size-4" aria-hidden />}
               {files.length ? "문제지 더 첨부" : "문제지 사진·캡처·PDF 첨부"}
             </span>
-            <span className="text-xs text-slate-400">여러 개 한 번에 · 끌어다 놓기 · 캡처는 Ctrl+V로 붙여넣기</span>
+            <span className="text-xs text-slate-500">여러 개 한 번에 · 끌어다 놓기 · 캡처는 Ctrl+V로 붙여넣기</span>
           </button>
         )}
         {files.length > 1 && (

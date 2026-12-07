@@ -28,15 +28,15 @@ export function DomainSummary({ scores }: { scores: RubricScores }) {
                     <div className="flex items-baseline justify-between gap-2 text-sm">
                       <span>
                         <span className="font-medium">{part.label}</span>
-                        <span className="ml-1.5 text-xs text-slate-400">{part.description}</span>
+                        <span className="ml-1.5 text-xs text-slate-500">{part.description}</span>
                       </span>
                       <span className="shrink-0 tabular-nums">
                         {avg === null ? (
-                          <span className="text-xs text-slate-400">기록 없음</span>
+                          <span className="text-xs text-slate-500">기록 없음</span>
                         ) : (
                           <>
                             <b>{avg.toFixed(1)}</b>
-                            <span className="text-slate-400"> / {SCORE_MAX}</span>
+                            <span className="text-slate-500"> / {SCORE_MAX}</span>
                           </>
                         )}
                       </span>

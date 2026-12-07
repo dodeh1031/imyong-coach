@@ -49,7 +49,7 @@ export function VideoInput() {
             onClick={() => setTab(id)}
             className={clsx(
               "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800",
+              tab === id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-800",
             )}
           >
             <Icon className="size-4" aria-hidden />

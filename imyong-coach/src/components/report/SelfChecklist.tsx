@@ -27,8 +27,8 @@ export function SelfChecklist({ checklist }: { checklist: Record<string, Checkli
             <details key={group.id} open={!allNa} className="group">
               <summary className="flex cursor-pointer list-none items-center gap-2 bg-slate-50/70 px-5 py-2.5 text-sm font-semibold">
                 {group.label}
-                {allNa && <span className="text-xs font-normal text-slate-400">영상에 해당 장면 없음</span>}
-                <span className="ml-auto text-slate-400 transition-transform group-open:rotate-90" aria-hidden>
+                {allNa && <span className="text-xs font-normal text-slate-500">영상에 해당 장면 없음</span>}
+                <span className="ml-auto text-slate-500 transition-transform group-open:rotate-90" aria-hidden>
                   ›
                 </span>
               </summary>
@@ -41,7 +41,7 @@ export function SelfChecklist({ checklist }: { checklist: Record<string, Checkli
                     <li key={item.id} className="flex items-start gap-2.5 px-5 py-2.5">
                       <Icon className={clsx("mt-0.5 size-4 shrink-0", meta.className)} aria-label={meta.label} />
                       <div className="min-w-0 flex-1">
-                        <p className={clsx("text-sm", status === "na" ? "text-slate-400" : "text-slate-800")}>
+                        <p className={clsx("text-sm", status === "na" ? "text-slate-500" : "text-slate-800")}>
                           {item.label}
                         </p>
                         {result?.note && <p className="mt-0.5 text-xs text-slate-500">{result.note}</p>}

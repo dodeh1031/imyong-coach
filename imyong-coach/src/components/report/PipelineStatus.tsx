@@ -307,7 +307,7 @@ export function PipelineStatus() {
                 <span
                   className={clsx(
                     "flex items-center gap-1.5",
-                    active ? "font-medium text-slate-900" : done ? "text-slate-600" : "text-slate-400",
+                    active ? "font-medium text-slate-900" : done ? "text-slate-600" : "text-slate-500",
                   )}
                 >
                   {done && <Check className="size-3.5 text-emerald-500" aria-hidden />}
@@ -340,7 +340,7 @@ export function PipelineStatus() {
           자기 채점하기
         </button>
       </div>
-      <p className="mt-2 text-xs text-slate-400">
+      <p className="mt-2 text-xs text-slate-500">
         원본 영상은 브라우저 안에서 압축되고, Gemini에는 압축된 분석용 영상만 전송됩니다.
         {pipeline.step === "analyze" && " AI 분석 중에 창이 닫혀도 분석은 계속되고, 다시 열면 결과를 기록에 저장해요."}
       </p>

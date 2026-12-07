@@ -29,7 +29,7 @@ export function TimeLimitInput() {
     <div className="space-y-3">
       <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
         <Timer className="size-4 text-indigo-600" aria-hidden />
-        시간 조건 <span className="font-normal text-slate-400">(선택 · 시간 관리 채점 기준)</span>
+        시간 조건 <span className="font-normal text-slate-500">(선택 · 시간 관리 채점 기준)</span>
       </p>
 
       {mode === "demo" ? (
@@ -55,7 +55,7 @@ export function TimeLimitInput() {
             >
               평가원 10분형 (구상형 1문항 4분 · 즉답형 2문항 각 2분 30초)
             </button>
-            <span className="text-slate-400">지역마다 달라요 (예: 경기 15분)</span>
+            <span className="text-slate-500">지역마다 달라요 (예: 경기 15분)</span>
           </div>
           <MinuteField
             label="구상형 답변 시간"
@@ -76,7 +76,7 @@ export function TimeLimitInput() {
 
       <div>
         <label htmlFor={noteId} className="mb-1 block text-xs font-medium text-slate-600">
-          시도교육청 조건 메모 <span className="font-normal text-slate-400">(선택)</span>
+          시도교육청 조건 메모 <span className="font-normal text-slate-500">(선택)</span>
         </label>
         <textarea
           id={noteId}
@@ -88,7 +88,7 @@ export function TimeLimitInput() {
               ? "예) 구상 60분 후 실연 20분, 판서 가능, 학생 없이 진행"
               : "예) 구상 10분 → 구상형 3문항 답변 10분, 즉답형 1문항은 구상 없이 바로 답변"
           }
-          className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
         />
       </div>
     </div>
@@ -113,7 +113,7 @@ function MinuteField({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <label htmlFor={id} className="w-36 shrink-0 text-sm text-slate-700">
         {label}
-        {hint && <span className="block text-xs text-slate-400">{hint}</span>}
+        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
       </label>
       <div className="flex items-center gap-1.5">
         <input
