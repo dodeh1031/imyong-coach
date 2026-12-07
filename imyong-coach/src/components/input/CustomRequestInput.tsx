@@ -51,6 +51,7 @@ export function CustomRequestInput() {
           rows={3}
           placeholder="예) 예시 대사는 짧게 써 줘. / 학생 이름은 학생 A·B로 써 줘. / 판서 활용을 특히 자세히 봐 줘."
           className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          aria-label="AI에게 추가로 요청할 점"
           aria-describedby={`${id}-help`}
         />
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="예시 요청 넣기">
@@ -60,7 +61,7 @@ export function CustomRequestInput() {
               type="button"
               disabled={text.includes(chip)}
               onClick={() => add(chip)}
-              className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40"
+              className="flex items-center gap-1 rounded-full bg-white px-2.5 py-2 text-xs text-slate-600 sm:py-1 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40"
             >
               <Plus className="size-3" aria-hidden /> {chip}
             </button>
