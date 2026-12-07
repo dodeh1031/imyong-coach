@@ -108,6 +108,7 @@ export function PromptInput() {
           type="file"
           multiple
           accept="image/*,application/pdf,.pdf,.heic,.heif"
+          aria-label="문제지 사진·PDF 고르기"
           className="sr-only"
           tabIndex={-1}
           onChange={(e) => {
@@ -131,7 +132,7 @@ export function PromptInput() {
                     <span className="text-xs font-semibold text-slate-600">PDF</span>
                   </div>
                 )}
-                <p className="truncate border-t border-slate-200 bg-white px-1.5 py-1 text-[11px] text-slate-600" title={att.file.name}>
+                <p className="truncate border-t border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-600" title={att.file.name}>
                   {i + 1}. {att.file.name}
                 </p>
                 <button
