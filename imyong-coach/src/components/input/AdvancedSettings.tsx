@@ -67,6 +67,16 @@ export function AdvancedSettings() {
         </span>
       </button>
       <div id={PANEL_ID} hidden={!open} className="mt-3 space-y-4 rounded-xl bg-slate-50/70 p-4 ring-1 ring-slate-100">
+        {/* 제목 줄의 작은 표시가 무슨 뜻인지 — 마우스를 못 올리는 터치 화면에서도 읽을 수 있게 글로 */}
+        {chips.length > 0 && (
+          <ul aria-label="지금 설정 상태" className="space-y-1 text-xs text-slate-600">
+            {chips.map((c) => (
+              <li key={c.label}>
+                <b className="font-semibold text-slate-700">{c.label}</b> — {c.hint}
+              </li>
+            ))}
+          </ul>
+        )}
         <StabilizeToggle />
         <ConnectionCheck />
         <div className="border-t border-slate-200/70 pt-4">
