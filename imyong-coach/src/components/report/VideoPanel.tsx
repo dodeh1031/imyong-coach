@@ -32,11 +32,19 @@ export function VideoPanel({ media }: { media: PlaybackMedia | null }) {
 
   if (!media) {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl bg-slate-900 px-6 text-center text-slate-300">
-        <Film className="size-8 text-slate-500" aria-hidden />
-        <p className="text-sm">업로드한 연습 영상이 여기에서 재생됩니다.</p>
-        <Link href="/" className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20">
-          영상 올리러 가기
+      // 영상이 없을 때(샘플 둘러보기 등)는 큰 검은 상자 대신 작은 안내 카드 — 리포트가 먼저 보이도록
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500">
+          <Film className="size-5" aria-hidden />
+        </span>
+        <p className="min-w-0 flex-1 text-sm text-slate-600">
+          영상이 없어서 구성만 보여 드려요.<span className="hidden sm:inline"> 내 영상으로 분석하면 장면별로 바로 재생할 수 있어요.</span>
+        </p>
+        <Link
+          href="/"
+          className="shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+        >
+          영상 올리기
         </Link>
       </div>
     );
