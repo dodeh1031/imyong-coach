@@ -16,11 +16,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
+        {/* 키보드로 쓸 때: 첫 Tab에 나타나, 머리글 링크를 모두 지나지 않고 바로 본문으로 */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-indigo-700 focus:shadow-lg focus:ring-2 focus:ring-indigo-500"
+        >
+          본문으로 바로 가기
+        </a>
         <AppHeader />
         <UpdateNotice />
         <UnloadGuard />
         <RecoveryWatcher />
-        <main className="flex-1">{children}</main>
+        <main id="main" tabIndex={-1} className="flex-1 outline-none">
+          {children}
+        </main>
       </body>
     </html>
   );

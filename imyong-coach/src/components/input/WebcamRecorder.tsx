@@ -2,12 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Camera, CameraOff, Circle, LoaderCircle, Mic, RotateCcw, Square, Trash2, Video } from "lucide-react";
+import { Camera, CameraOff, Circle, CircleAlert, LoaderCircle, Mic, RotateCcw, Square, SwitchCamera, Trash2, Video } from "lucide-react";
 import { SaveRecordingButton } from "@/components/input/SaveRecordingButton";
 import { useBeforeUnload } from "@/components/layout/UnloadGuard";
+import {
+  cameraConstraints,
+  cameraUnavailableReason,
+  describeCameraError,
+  hasMultipleCameras,
+  useWakeLock,
+  type Facing,
+} from "@/lib/camera";
 import { MAX_VIDEO_SECONDS } from "@/lib/constants";
 import { formatBytes, formatSeconds, timeStamp } from "@/lib/format";
 import { useSessionStore } from "@/lib/store";
+import { useStoredFlag } from "@/lib/useStoredFlag";
 import { fixInfiniteDuration } from "@/lib/video";
 
 type Phase = "idle" | "requesting" | "preview" | "countdown" | "recording" | "saving";
@@ -19,21 +28,9 @@ function pickMimeType(): string {
   return MIME_CANDIDATES.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
 }
 
-function describeError(err: unknown): string {
-  const name = err instanceof DOMException ? err.name : "";
-  switch (name) {
-    case "NotAllowedError":
-    case "SecurityError":
-      return "카메라·마이크 권한이 거부되었어요. 주소창 왼쪽 아이콘에서 권한을 허용한 뒤 다시 시도해 주세요.";
-    case "NotFoundError":
-    case "OverconstrainedError":
-      return "사용할 수 있는 카메라나 마이크를 찾지 못했어요.";
-    case "NotReadableError":
-    case "AbortError":
-      return "다른 프로그램(줌, 팀즈 등)이 카메라를 쓰고 있는지 확인해 주세요.";
-    default:
-      return "카메라를 켜지 못했어요. 브라우저 권한과 장치 연결을 확인해 주세요.";
-  }
+/** 영상 비율에 맞춘 틀. 세로 영상도 화면(높이 70%)을 넘지 않게 폭을 줄임 */
+function frameStyle(aspect: number): React.CSSProperties {
+  return { aspectRatio: String(aspect), width: `min(100%, calc(70dvh * ${aspect}))` };
 }
 
 /**
@@ -48,6 +45,14 @@ export function WebcamRecorder() {
   const [error, setError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(3);
   const [elapsed, setElapsed] = useState(0);
+  const [facing, setFacing] = useState<Facing>("user");
+  const [canSwitch, setCanSwitch] = useState(false);
+  // 휴대폰을 세워 두고 자리로 가야 해서 시작 전 준비 시간을 3초/10초 중 고르게 함 (고른 값은 기억)
+  const [longPrep, setLongPrep] = useStoredFlag("imyong-coach:prep-10s", false);
+  const prepSec = longPrep ? 10 : 3;
+  // 카메라 화면 비율 (휴대폰을 세로로 들면 세로 영상) — 실제 영상 크기를 읽어 맞춤
+  const [aspect, setAspect] = useState(16 / 9);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const previewRef = useRef<HTMLVideoElement>(null);
   const levelRef = useRef<HTMLDivElement>(null);
@@ -57,12 +62,16 @@ export function WebcamRecorder() {
   const startedAtRef = useRef(0);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const meterRef = useRef<{ ctx: AudioContext; raf: number } | null>(null);
+  // 녹화가 멈춘 까닭: 직접 종료(user) · 시간 제한(limit) · 화면을 떠남(leave). 없으면 전화·앱 전환 등으로 끊긴 것
+  const stopReasonRef = useRef<"user" | "limit" | "leave" | null>(null);
 
   const recorded = video?.source === "webcam" ? video : null;
   const videoSaved = useSessionStore((s) => s.videoSaved);
 
   // 녹화 중에 창을 닫거나 새로고침하면 녹화가 사라지므로 경고
   useBeforeUnload(phase === "countdown" || phase === "recording" || phase === "saving");
+  // 휴대폰 화면이 저절로 꺼지지 않게
+  useWakeLock(phase === "preview" || phase === "countdown" || phase === "recording");
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((t) => {
@@ -88,6 +97,7 @@ export function WebcamRecorder() {
     return () => {
       clearTimers();
       const rec = recorderRef.current;
+      stopReasonRef.current = "leave";
       if (rec && rec.state !== "inactive") rec.stop();
       else stopDevices();
       setPhase("idle");
@@ -122,25 +132,33 @@ export function WebcamRecorder() {
     meterRef.current = { ctx, raf: requestAnimationFrame(tick) };
   }
 
-  async function openCamera() {
+  async function openCamera(nextFacing: Facing = facing) {
     setError(null);
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("이 브라우저에서는 웹캠 녹화를 쓸 수 없어요. 최신 Chrome·Edge·Safari에서 localhost로 접속해 주세요.");
+    setNotice(null);
+    const unavailable = cameraUnavailableReason();
+    if (unavailable) {
+      setError(unavailable);
       return;
     }
     setPhase("requesting");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
+      const stream = await navigator.mediaDevices.getUserMedia(cameraConstraints(nextFacing));
       streamRef.current = stream;
+      setFacing(nextFacing);
       startMeter(stream);
       setPhase("preview");
+      // 권한을 받은 뒤라야 카메라 목록이 정확함
+      void hasMultipleCameras().then(setCanSwitch);
     } catch (err) {
-      setError(describeError(err));
+      setError(describeCameraError(err));
       setPhase("idle");
     }
+  }
+
+  /** 앞 ↔ 뒤 카메라 (미리보기 중에만) */
+  function switchCamera() {
+    stopDevices();
+    void openCamera(facing === "user" ? "environment" : "user");
   }
 
   function closeCamera() {
@@ -151,9 +169,9 @@ export function WebcamRecorder() {
 
   function startCountdown() {
     setPhase("countdown");
-    setCountdown(3);
-    [1, 2].forEach((n) => timersRef.current.push(setTimeout(() => setCountdown(3 - n), n * 1000)));
-    timersRef.current.push(setTimeout(beginRecording, 3000));
+    setCountdown(prepSec);
+    for (let n = 1; n < prepSec; n++) timersRef.current.push(setTimeout(() => setCountdown(prepSec - n), n * 1000));
+    timersRef.current.push(setTimeout(beginRecording, prepSec * 1000));
   }
 
   function cancelCountdown() {
@@ -181,6 +199,7 @@ export function WebcamRecorder() {
     recorder.onstop = () => finalize(recorder);
     recorder.start(1000);
     recorderRef.current = recorder;
+    stopReasonRef.current = null;
     startedAtRef.current = performance.now();
     setElapsed(0);
     setPhase("recording");
@@ -189,13 +208,14 @@ export function WebcamRecorder() {
       setInterval(() => {
         const sec = (performance.now() - startedAtRef.current) / 1000;
         setElapsed(sec);
-        if (sec >= MAX_VIDEO_SECONDS) stopRecording();
+        if (sec >= MAX_VIDEO_SECONDS) stopRecording("limit");
       }, 250),
     );
   }
 
-  function stopRecording() {
+  function stopRecording(reason: "user" | "limit" = "user") {
     clearTimers();
+    stopReasonRef.current = reason;
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") {
       setPhase("saving");
@@ -206,7 +226,9 @@ export function WebcamRecorder() {
   function finalize(recorder: MediaRecorder) {
     const durationSec = Math.min(MAX_VIDEO_SECONDS, (performance.now() - startedAtRef.current) / 1000);
     const settings = streamRef.current?.getVideoTracks()[0]?.getSettings();
+    const interrupted = stopReasonRef.current === null;
     recorderRef.current = null;
+    clearTimers();
     stopDevices();
 
     const type = recorder.mimeType || "video/webm";
@@ -227,12 +249,16 @@ export function WebcamRecorder() {
       width: settings?.width ?? 1280,
       height: settings?.height ?? 720,
     });
+    if (interrupted) {
+      setNotice("녹화가 중간에 멈춰서 지금까지의 영상만 저장했어요. 전화가 오거나 다른 앱으로 바꾸면 카메라가 꺼질 수 있어요.");
+    }
     setPhase("idle");
   }
 
   function discard() {
     setVideo(null);
     setError(null);
+    setNotice(null);
   }
 
   /* ───────────── 렌더링 ───────────── */
@@ -246,7 +272,8 @@ export function WebcamRecorder() {
           onLoadedMetadata={fixInfiniteDuration}
           controls
           playsInline
-          className="aspect-video w-full rounded-xl bg-slate-900"
+          style={frameStyle(recorded.width > 0 && recorded.height > 0 ? recorded.width / recorded.height : 16 / 9)}
+          className="mx-auto block rounded-xl bg-slate-900"
         />
         <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5">
           <Video className="size-5 shrink-0 text-indigo-600" aria-hidden />
@@ -276,6 +303,12 @@ export function WebcamRecorder() {
             <Trash2 className="size-4" />
           </button>
         </div>
+        {notice && (
+          <p role="status" className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {notice}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <SaveRecordingButton />
           {!videoSaved && (
@@ -293,11 +326,38 @@ export function WebcamRecorder() {
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
+      <div
+        style={live ? frameStyle(aspect) : undefined}
+        className={clsx(
+          "relative mx-auto w-full overflow-hidden rounded-xl bg-slate-900",
+          // 휴대폰: 안내 글이 들어갈 만큼 높이만 확보. (aspect-video와 min-height를 함께 쓰면 최소 폭이 커져 화면이 옆으로 넓어짐)
+          !live && "min-h-60 sm:aspect-video sm:min-h-0",
+        )}
+      >
         {live ? (
           <>
-            {/* 미리보기는 거울처럼 좌우 반전 (녹화 파일은 반전되지 않음) */}
-            <video ref={previewRef} muted playsInline className="size-full -scale-x-100 object-cover" />
+            {/* 앞 카메라 미리보기는 거울처럼 좌우 반전 (녹화 파일은 반전되지 않음) */}
+            <video
+              ref={previewRef}
+              muted
+              playsInline
+              onLoadedMetadata={(e) => {
+                const { videoWidth: w, videoHeight: h } = e.currentTarget;
+                if (w > 0 && h > 0) setAspect(w / h);
+              }}
+              className={clsx("size-full object-cover", facing === "user" && "-scale-x-100")}
+            />
+
+            {phase === "preview" && canSwitch && (
+              <button
+                type="button"
+                onClick={switchCamera}
+                aria-label={facing === "user" ? "뒤쪽 카메라로 바꾸기" : "앞쪽 카메라로 바꾸기"}
+                className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-black/55 text-white hover:bg-black/70"
+              >
+                <SwitchCamera className="size-5" aria-hidden />
+              </button>
+            )}
 
             {phase === "countdown" && (
               <div className="absolute inset-0 grid place-items-center bg-black/40">
@@ -346,11 +406,14 @@ export function WebcamRecorder() {
                   <span className="mt-1 block text-xs text-slate-400">
                     정면을 보고, 얼굴이 밝게 보이도록 조명을 확인하세요 · 최대 15분 자동 정지
                   </span>
+                  <span className="mt-1 block text-xs text-slate-400">
+                    휴대폰은 거치대나 책에 기대어 세워 두면 편해요
+                  </span>
                 </span>
                 <button
                   type="button"
-                  onClick={openCamera}
-                  className="mt-1 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100"
+                  onClick={() => void openCamera()}
+                  className="mt-1 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-100"
                 >
                   카메라 켜기
                 </button>
@@ -367,22 +430,43 @@ export function WebcamRecorder() {
       )}
 
       {phase === "preview" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={startCountdown}
-            className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
-          >
-            <Circle className="size-3.5 fill-current" aria-hidden /> 녹화 시작
-          </button>
-          <button
-            type="button"
-            onClick={closeCamera}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
-          >
-            <CameraOff className="size-4" aria-hidden /> 카메라 끄기
-          </button>
-          <span className="ml-auto text-xs text-slate-500">미리보기는 거울처럼 보여요</span>
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={startCountdown}
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-5 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+            >
+              <Circle className="size-3.5 fill-current" aria-hidden /> 녹화 시작
+            </button>
+            <button
+              type="button"
+              onClick={closeCamera}
+              className="flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
+            >
+              <CameraOff className="size-4" aria-hidden /> 카메라 끄기
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+            <span id="prep-label">시작 전 준비 시간</span>
+            <div role="group" aria-labelledby="prep-label" className="inline-flex rounded-lg bg-slate-100 p-0.5">
+              {[false, true].map((long) => (
+                <button
+                  key={String(long)}
+                  type="button"
+                  aria-pressed={longPrep === long}
+                  onClick={() => setLongPrep(long)}
+                  className={clsx(
+                    "min-h-8 rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                    longPrep === long ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-800",
+                  )}
+                >
+                  {long ? "10초" : "3초"}
+                </button>
+              ))}
+            </div>
+            {facing === "user" && <span className="sm:ml-auto">미리보기는 거울처럼 보여요</span>}
+          </div>
         </div>
       )}
 
@@ -390,7 +474,7 @@ export function WebcamRecorder() {
         <button
           type="button"
           onClick={cancelCountdown}
-          className="rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
+          className="min-h-11 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
         >
           카운트다운 취소
         </button>
@@ -401,8 +485,8 @@ export function WebcamRecorder() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={stopRecording}
-              className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              onClick={() => stopRecording()}
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
             >
               <Square className="size-3.5 fill-current" aria-hidden /> 녹화 종료
             </button>
