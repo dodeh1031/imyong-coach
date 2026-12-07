@@ -47,3 +47,21 @@ body {
     break-after: avoid;
   }
 }
+
+/* ───────── 동작 줄이기 ─────────
+   운영체제에서 '동작 줄이기'를 켠 사람은 깜빡이거나 미끄러지는 움직임 없이 봅니다.
+   돌아가는 '불러오는 중' 아이콘은 진행 중이라는 신호라 없애지 않고 천천히만 돌립니다. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-spin {
+    animation-duration: 2s !important;
+    animation-iteration-count: infinite !important;
+  }
+}

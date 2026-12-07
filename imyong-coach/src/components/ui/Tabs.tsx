@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { scrollBehavior } from "@/lib/motion";
 
 export interface TabItem<T extends string> {
   id: T;
@@ -92,7 +93,7 @@ export function Tabs<T extends string>({
               data-group={more ? "more" : "main"}
               onClick={(e) => {
                 onChange(tab.id);
-                e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+                e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: scrollBehavior() });
               }}
               className={clsx(
                 "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors",

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useRef, type RefObject } from "react";
+import { scrollBehavior } from "@/lib/motion";
 
 interface VideoSeekValue {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -21,7 +22,7 @@ export function VideoSeekProvider({ hasVideo, children }: { hasVideo: boolean; c
     void video.play().catch(() => {});
     // 1단(모바일) 레이아웃에서는 영상이 화면 밖일 수 있으므로 영상 위치로 스크롤
     if (!window.matchMedia("(min-width: 1024px)").matches) {
-      video.scrollIntoView({ behavior: "smooth", block: "center" });
+      video.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
     }
   }, []);
 
