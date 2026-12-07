@@ -9,6 +9,8 @@
 
 html {
   color-scheme: light;
+  /* 키보드로 이동할 때 위에 붙어 있는 머리글(56px)에 포커스된 것이 가려지지 않게 */
+  scroll-padding-top: 4.5rem;
 }
 
 body {
