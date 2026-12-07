@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, Circle, LoaderCircle, Square, X } from "lucide-react";
+import { cameraConstraints, cameraUnavailableReason, describeCameraError, useWakeLock } from "@/lib/camera";
 import { formatSeconds, timeStamp } from "@/lib/format";
 
 const MAX_SECONDS = 180;
@@ -24,6 +25,8 @@ export function ClipRecorder({ onClip }: { onClip: (file: File, durationSec: num
   const startedRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  useWakeLock(phase === "preview" || phase === "recording");
+
   const stopDevices = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -43,19 +46,17 @@ export function ClipRecorder({ onClip }: { onClip: (file: File, durationSec: num
 
   async function open() {
     setError(null);
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("이 브라우저에서는 녹화를 쓸 수 없어요. 크롬·엣지에서 localhost로 접속하거나 파일로 올려 주세요.");
+    const unavailable = cameraUnavailableReason();
+    if (unavailable) {
+      setError(unavailable);
       return;
     }
     setPhase("requesting");
     try {
-      streamRef.current = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
+      streamRef.current = await navigator.mediaDevices.getUserMedia(cameraConstraints());
       setPhase("preview");
-    } catch {
-      setError("카메라·마이크를 켜지 못했어요. 주소창 왼쪽 아이콘에서 권한을 허용하고, 다른 프로그램이 카메라를 쓰는지 확인하세요.");
+    } catch (err) {
+      setError(describeCameraError(err));
       setPhase("idle");
     }
   }

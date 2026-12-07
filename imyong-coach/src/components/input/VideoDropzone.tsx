@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import clsx from "clsx";
-import { CircleAlert, FileVideo, LoaderCircle, Trash2, Upload } from "lucide-react";
+import { Camera, CircleAlert, FileVideo, LoaderCircle, Trash2, Upload } from "lucide-react";
 import { MAX_VIDEO_SECONDS } from "@/lib/constants";
 import { formatBytes, formatSeconds } from "@/lib/format";
 import { useSessionStore } from "@/lib/store";
@@ -12,6 +12,7 @@ export function VideoDropzone() {
   const video = useSessionStore((s) => s.video);
   const setVideo = useSessionStore((s) => s.setVideo);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [isDragging, setIsDragging] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -46,6 +47,24 @@ export function VideoDropzone() {
       type="file"
       accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
       aria-label="연습 영상 파일 고르기"
+      className="sr-only"
+      tabIndex={-1}
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        if (file) void handleFile(file);
+        e.target.value = "";
+      }}
+    />
+  );
+
+  // 휴대폰: 카메라 앱을 바로 열어 찍으면 그대로 올라옴 (http 주소에서도 동작, 앱 안 녹화보다 화질·흔들림 보정이 좋음)
+  const cameraInput = (
+    <input
+      ref={cameraRef}
+      type="file"
+      accept="video/*"
+      capture
+      aria-label="휴대폰 카메라로 영상 찍기"
       className="sr-only"
       tabIndex={-1}
       onChange={(e) => {
@@ -94,6 +113,7 @@ export function VideoDropzone() {
   return (
     <div className="space-y-3">
       {fileInput}
+      {cameraInput}
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -135,6 +155,14 @@ export function VideoDropzone() {
           </span>
           <span className="mt-1 block text-xs text-slate-500">MP4 · MOV · WebM / 최대 15분</span>
         </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => cameraRef.current?.click()}
+        disabled={checking}
+        className="hidden min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 pointer-coarse:flex"
+      >
+        <Camera className="size-4" aria-hidden /> 휴대폰 카메라로 찍기
       </button>
       {error && <Notice tone="error">{error}</Notice>}
     </div>

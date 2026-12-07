@@ -10,6 +10,7 @@ import {
   ListChecks,
   Repeat2,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Star,
   Video,
@@ -149,6 +150,24 @@ export default function GuidePage() {
             </tbody>
           </table>
         </div>
+      </Section>
+
+      <Section icon={Smartphone} title="휴대폰으로 찍어서 올리기">
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            휴대폰은 <b>가로로</b> 눕혀 거치대나 책에 기대어 세우고, 얼굴과 손동작이 모두 보이게 하세요. 화질은 1080p·30fps면 충분해요.
+          </li>
+          <li>찍는 동안 <b>방해 금지 모드</b>를 켜고 화면 자동 잠금을 &lsquo;안 함&rsquo;으로 해 두면 전화·알림·화면 꺼짐으로 녹화가 끊기지 않아요.</li>
+          <li>
+            <b>아이폰</b>은 설정 → 카메라 → 포맷에서 <b>호환성 우선</b>으로 바꿔 두세요. 기본(고효율) 형식은 이 브라우저가 못 읽어서 분석 준비에 3~4분이 걸리지만,
+            호환성 우선으로 찍으면 1분 안팎으로 끝나요(15분 영상 기준).
+          </li>
+          <li>
+            컴퓨터로 옮기기: <b>Google Drive 앱</b>에 올리면 컴퓨터의 드라이브 폴더에서 바로 고를 수 있어요(폴더 동기화를 쓰고 있다면 같은 폴더가 편해요).
+            USB 케이블이나 아이폰·맥의 AirDrop도 원본 화질 그대로 옮겨져요. 메신저(카톡 등)는 화질이 낮아지고 용량 제한이 있어 권하지 않아요.
+          </li>
+          <li>이 프로그램은 컴퓨터에서만 열려요(휴대폰 브라우저로는 접속할 수 없어요). 옮긴 영상을 새 분석 화면에서 올려 주세요.</li>
+        </ul>
       </Section>
 
       <Section icon={Cloud} title="학교·집 두 컴퓨터에서 쓰기">

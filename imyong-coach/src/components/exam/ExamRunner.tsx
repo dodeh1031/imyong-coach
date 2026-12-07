@@ -7,6 +7,7 @@ import { useBeforeUnload } from "@/components/layout/UnloadGuard";
 import { ExamDone, type ExamResult } from "@/components/exam/ExamDone";
 import { ExamSetup, type ExamSetupResult } from "@/components/exam/ExamSetup";
 import { attachmentKind } from "@/lib/attachments";
+import { cameraConstraints, cameraUnavailableReason, describeCameraError, useWakeLock } from "@/lib/camera";
 import { MAX_VIDEO_SECONDS, MODE_META } from "@/lib/constants";
 import {
   beep,
@@ -72,6 +73,9 @@ export function ExamRunner() {
   const [speechNote, setSpeechNote] = useState<string | null>(null);
   const [lastPickId, setLastPickId] = useState<string | null>(null);
 
+  // 구상·녹화 중에 휴대폰 화면이 꺼지지 않게
+  useWakeLock(phase === "planning" || phase === "countdown" || phase === "recording");
+
   const previewRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -136,15 +140,14 @@ export function ExamRunner() {
     setError(null);
     setBusy(true);
     try {
-      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-        throw new Error("이 브라우저에서는 녹화를 쓸 수 없어요. 최신 크롬·엣지에서 http://localhost:3000 으로 열어 주세요.");
-      }
+      const unavailable = cameraUnavailableReason();
+      if (unavailable) throw new Error(unavailable);
       // 권한만 먼저 확인 (구상하는 동안은 카메라를 꺼 둠)
       try {
         const test = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         test.getTracks().forEach((t) => t.stop());
-      } catch {
-        throw new Error("카메라·마이크를 켜지 못했어요. 주소창 왼쪽 아이콘에서 권한을 허용하고, 다른 프로그램이 카메라를 쓰고 있는지 확인해 주세요.");
+      } catch (err) {
+        throw new Error(describeCameraError(err));
       }
 
       const problems = useProblemsStore.getState().problems.filter((p) => p.mode === setup.mode);
@@ -232,10 +235,7 @@ export function ExamRunner() {
     setPhase("countdown");
     stopStream();
     try {
-      streamRef.current = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
+      streamRef.current = await navigator.mediaDevices.getUserMedia(cameraConstraints());
       const el = previewRef.current;
       if (el) {
         el.srcObject = streamRef.current;
