@@ -40,6 +40,9 @@ export function ModelPicker() {
         <Cpu className="size-4 text-indigo-600" aria-hidden /> 분석 모델
         {config.mock && <span className="text-xs font-normal text-amber-700">(모의 모드: 실제 AI를 호출하지 않아요)</span>}
       </p>
+      <p className="text-xs text-slate-500">
+        두 모델은 &lsquo;AI 두뇌&rsquo; 이름이에요. 잘 모르겠다면 기본으로 켜진 걸 쓰세요. 평소 연습에는 충분해요.
+      </p>
       <fieldset className="grid gap-2 sm:grid-cols-2">
         <legend className="sr-only">분석 모델 선택</legend>
         {config.options.map((o) => {

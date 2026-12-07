@@ -33,12 +33,17 @@ export function AdvancedSettings() {
   const exemplars = useExemplarStore((s) => (s.on[mode] ? s.byMode[mode].length : 0));
   const last = useLastCheck();
 
-  const chips: { label: string; tone: Tone }[] = [];
-  if (stabilize) chips.push({ label: "점수 안정화", tone: "on" });
-  if (hasRequest) chips.push({ label: "요청 사항", tone: "on" });
-  if (exemplars > 0) chips.push({ label: `모범 예시 ${exemplars}개`, tone: "on" });
-  if (!last) chips.push({ label: "연결 점검 전", tone: "warn" });
-  else if (!last.mock) chips.push(last.ok ? { label: "연결 정상", tone: "ok" } : { label: "연결 문제", tone: "bad" });
+  const chips: { label: string; tone: Tone; hint: string }[] = [];
+  if (stabilize) chips.push({ label: "점수 안정화", tone: "on", hint: "같은 영상을 두 번 채점해 평균 내요 (비용 약 2배)" });
+  if (hasRequest) chips.push({ label: "요청 사항", tone: "on", hint: "AI에게 따로 적어 둔 요청이 있어요" });
+  if (exemplars > 0) chips.push({ label: `모범 예시 ${exemplars}개`, tone: "on", hint: "저장해 둔 모범 피드백을 참고해서 채점해요" });
+  if (!last) chips.push({ label: "연결 점검 전", tone: "warn", hint: "처음이면 열어서 ‘연결 점검’을 눌러, 키와 모델이 되는지 확인해 보세요" });
+  else if (!last.mock)
+    chips.push(
+      last.ok
+        ? { label: "연결 정상", tone: "ok", hint: "마지막 연결 점검에서 문제가 없었어요" }
+        : { label: "연결 문제", tone: "bad", hint: "마지막 연결 점검에서 문제가 있었어요. 열어서 다시 점검해 보세요" },
+    );
 
   return (
     <div>
@@ -51,10 +56,10 @@ export function AdvancedSettings() {
       >
         <Settings2 className="size-4 text-slate-500" aria-hidden />
         <span className="text-sm font-medium text-slate-700">고급 설정</span>
-        <span className="hidden text-xs text-slate-400 sm:inline">점수 안정화 · 연결 점검 · AI 요청 사항 · 모범 예시</span>
+        <span className="hidden text-xs text-slate-400 sm:inline">점수 흔들림 줄이기 · 연결 확인 · AI에게 바라는 점 · 모범 예시</span>
         <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           {chips.map((c) => (
-            <span key={c.label} className={clsx("rounded-full px-2 py-0.5 text-xs font-medium ring-1", TONE[c.tone])}>
+            <span key={c.label} title={c.hint} className={clsx("rounded-full px-2 py-0.5 text-xs font-medium ring-1", TONE[c.tone])}>
               {c.label}
             </span>
           ))}
