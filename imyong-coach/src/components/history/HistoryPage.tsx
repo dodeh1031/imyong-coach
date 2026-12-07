@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Tabs } from "@/components/ui/Tabs";
+import { BackupReminder } from "@/components/history/BackupReminder";
 import { CriterionTrendCard } from "@/components/history/CriterionTrendCard";
 import { Delta } from "@/components/history/Delta";
 import { PracticePlanCard } from "@/components/history/PracticePlanCard";
@@ -203,6 +204,7 @@ export function HistoryPage() {
       </div>
 
       <FolderSyncHint />
+      <BackupReminder records={records} />
 
       {notice && (
         <p

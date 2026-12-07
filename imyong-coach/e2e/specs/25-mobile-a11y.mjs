@@ -111,6 +111,11 @@ export default async function run(t) {
       await page.goto(`${t.base}${path}`);
       await page.waitForLoadState("networkidle");
       if (path === "/") await page.locator('button[aria-expanded]:has-text("고급 설정")').click();
+      if (path === "/history") {
+        // 기록이 있고 백업 안 한 상태(백업 알림이 보이는 화면)까지 함께 확인
+        await page.setInputFiles('input[type=file][accept="application/json,.json"]', t.assets.oldBackup);
+        await page.locator('section[aria-label="백업 안내"]').waitFor();
+      }
       const bad = await page.evaluate(scanContrast);
       t.ok(bad.length === 0, `${path}: text contrast ${JSON.stringify(bad)}`);
     }
