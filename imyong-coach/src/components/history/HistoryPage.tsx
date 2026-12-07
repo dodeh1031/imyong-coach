@@ -348,7 +348,7 @@ export function HistoryPage() {
                                 <b>{now.toFixed(1)}</b>
                               </td>
                               <td className="px-5 py-3 text-right text-xs tabular-nums">
-                                {values.length > 1 ? <Delta value={now - values[0]} digits={1} /> : <span className="text-slate-300">–</span>}
+                                {values.length > 1 ? <Delta value={now - values[0]} digits={1} /> : <span className="text-slate-500">–</span>}
                               </td>
                             </tr>
                           );

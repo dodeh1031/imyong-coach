@@ -137,7 +137,7 @@ export function Sparkline({ values, max = 5, label }: { values: number[]; max?: 
   const w = 96;
   const h = 28;
   const pad = 4;
-  if (values.length < 2) return <span className="text-xs text-slate-300">–</span>;
+  if (values.length < 2) return <span className="text-xs text-slate-500">–</span>;
   const x = (i: number) => pad + (i * (w - 2 * pad)) / (values.length - 1);
   const y = (v: number) => h - pad - (Math.max(0, Math.min(max, v)) / max) * (h - 2 * pad);
   const d = values.map((v, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(v)}`).join(" ");

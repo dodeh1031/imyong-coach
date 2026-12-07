@@ -231,7 +231,7 @@ export function CriterionTrendCard({
                         <td key={visible[ci].id} className="p-0 text-center">
                           {v === null ? (
                             <span
-                              className="block h-8 min-w-9 leading-8 text-slate-300"
+                              className="block h-8 min-w-9 leading-8 text-slate-500"
                               title="이 기록에는 없는 기준이에요 (채점표가 바뀌기 전 기록)"
                             >
                               –
@@ -253,10 +253,10 @@ export function CriterionTrendCard({
                         </td>
                       ))}
                       <td className="px-2 text-right tabular-nums">
-                        {row.latest !== null ? <b>{row.latest}</b> : <span className="text-slate-300">–</span>}
+                        {row.latest !== null ? <b>{row.latest}</b> : <span className="text-slate-500">–</span>}
                       </td>
                       <td className="px-3 text-right text-xs tabular-nums">
-                        {row.change !== null ? <Delta value={row.change} compact /> : <span className="text-slate-300">–</span>}
+                        {row.change !== null ? <Delta value={row.change} compact /> : <span className="text-slate-500">–</span>}
                       </td>
                     </tr>
                   </Fragment>
