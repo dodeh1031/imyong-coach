@@ -1,8 +1,10 @@
 "use client";
 
+import { fetchClientConfig } from "@/lib/clientConfig";
 import { useEffect } from "react";
-import clsx from "clsx";
 import { CircleAlert, Cpu } from "lucide-react";
+import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import type { GeminiClientConfig } from "@/lib/gemini/events";
 import { loadSavedModel, loadStabilize, saveModelChoice } from "@/lib/modelChoice";
 import { useSessionStore } from "@/lib/store";
@@ -17,9 +19,8 @@ export function ModelPicker() {
   useEffect(() => {
     if (config) return;
     let alive = true;
-    fetch("/api/gemini/config", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<GeminiClientConfig>) : null))
-      .then((c) => {
+    fetchClientConfig()
+      .then((c: GeminiClientConfig | null) => {
         if (!alive || !c) return;
         setServerConfig(c);
         const saved = loadSavedModel();
@@ -43,42 +44,29 @@ export function ModelPicker() {
       <p className="text-xs text-slate-500">
         두 모델은 &lsquo;AI 두뇌&rsquo; 이름이에요. 잘 모르겠다면 기본으로 켜진 걸 쓰세요. 평소 연습에는 충분해요.
       </p>
-      <fieldset className="grid gap-2 sm:grid-cols-2">
-        <legend className="sr-only">분석 모델 선택</legend>
-        {config.options.map((o) => {
-          const selected = choice === o.id;
-          return (
-            <label
-              key={o.id}
-              className={clsx(
-                "flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors",
-                "has-focus-visible:ring-2 has-focus-visible:ring-indigo-500",
-                selected ? "border-indigo-600 bg-indigo-50/60" : "border-slate-200 bg-white hover:border-slate-300",
-              )}
-            >
-              <input
-                type="radio"
-                name="analysis-model"
-                value={o.id}
-                checked={selected}
-                onChange={() => {
-                  setModelChoice(o.id);
-                  saveModelChoice(o.id);
-                }}
-                className="mt-1 size-4 accent-indigo-600"
-              />
-              <span className="min-w-0">
-                <span className="flex flex-wrap items-baseline gap-x-1.5">
-                  <span className="font-semibold">{o.label}</span>
-                  <span className="rounded bg-slate-100 px-1.5 text-xs text-slate-600">{o.badge}</span>
-                  {o.id === config.defaultModel && <span className="text-xs text-slate-600">기본</span>}
-                </span>
-                <span className="mt-0.5 block text-xs text-slate-600">{o.description}</span>
+      <SelectableCardGroup
+        label="분석 모델 선택"
+        isLabelHidden
+        value={choice}
+        onChange={(id: string) => {
+          setModelChoice(id);
+          saveModelChoice(id);
+        }}
+        controlClassName="grid! gap-2 sm:grid-cols-2"
+      >
+        {config.options.map((o) => (
+          <SelectableCard key={o.id} value={o.id} label={`${o.label} ${o.badge}${o.id === config.defaultModel ? " (기본)" : ""}`} padding={3}>
+            <span className="block min-w-0">
+              <span className="flex flex-wrap items-baseline gap-x-1.5">
+                <span className="font-semibold">{o.label}</span>
+                <span className="rounded bg-slate-100 px-1.5 text-xs text-slate-600">{o.badge}</span>
+                {o.id === config.defaultModel && <span className="text-xs text-slate-600">기본</span>}
               </span>
-            </label>
-          );
-        })}
-      </fieldset>
+              <span className="mt-0.5 block text-xs text-slate-600">{o.description}</span>
+            </span>
+          </SelectableCard>
+        ))}
+      </SelectableCardGroup>
       {config.ignoredModel && (
         <p className="text-xs text-slate-500">
           .env.local에 적힌 &lsquo;{config.ignoredModel}&rsquo;는 목록에 없는 모델이라 쓰지 않아요.
@@ -88,10 +76,10 @@ export function ModelPicker() {
         무료 등급 키로 분석하면 Google이 업로드한 영상과 응답을 서비스 개선에 활용할 수 있어요(결제를 연결한 유료 등급은
         활용하지 않음). 학생이나 다른 사람이 나오는 영상은 올리지 마세요.
       </p>
-      {!config.hasApiKey && !config.mock && (
+      {!config.hasApiKey && !config.mock && !config.engines?.some((e) => e.available) && (
         <p role="alert" className="flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          GEMINI_API_KEY가 설정되지 않았어요. imyong-coach/.env.local에 키를 넣고 프로그램을 다시 켜야 분석할 수 있어요(시작하기.bat로 켰다면 검은 창을 닫고 다시 실행).
+          Gemini 키가 없어요. 위쪽 &lsquo;AI 연결&rsquo;에서 Gemini 키를 붙여 넣거나 ChatGPT·OpenRouter로 로그인하면 분석할 수 있어요.
         </p>
       )}
     </div>

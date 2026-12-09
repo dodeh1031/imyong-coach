@@ -19,9 +19,19 @@ import {
 import { recordJobEvent, startJob } from "@/lib/gemini/server/jobs";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
 import { parseModelJson, toReport } from "@/lib/gemini/server/normalize";
-import { buildSystemInstruction, buildUserPrompt } from "@/lib/gemini/server/prompt";
+import { PROMPT_VERSION, buildPerceptionInstruction, buildSystemInstruction, buildUserPrompt } from "@/lib/gemini/server/prompt";
+import { lintReport, summarizeIssues } from "@/lib/quality/reportLint";
 import { toGeminiJsonSchema } from "@/lib/gemini/server/schema";
-import { NO_KEY_MESSAGE, forbiddenNdjson, foreignRequestReason, sleep, withRetry } from "@/lib/gemini/server/util";
+import { NO_KEY_MESSAGE, sleep, withRetry, withTimeout } from "@/lib/gemini/server/util";
+import { resolveJudge } from "@/lib/ai/engines";
+import { openRouterApi } from "@/lib/ai/engines";
+import { judgeRetryDelay } from "@/lib/ai/judges";
+import { openRouterModels, openRouterVideoJson, pickPerceptionModel } from "@/lib/ai/openrouter";
+import { judgeSystem, judgeToReport, judgeUserText, perceive, perceptionSchema } from "@/lib/ai/twoStage";
+import { isLocalUpload, readLocalUpload } from "@/lib/server/localUploads";
+import { getEnv } from "@/lib/server/env";
+import { guardFailNdjson, guardRequest, isSpentError, meterAi } from "@/lib/server/guard";
+import { log } from "@/lib/server/log";
 import {
   MAX_ATTACHMENTS,
   MAX_ATTACHMENT_TOTAL,
@@ -43,8 +53,9 @@ import { mergeRuns } from "@/lib/consistency";
  */
 
 export async function POST(request: Request) {
-  const foreign = foreignRequestReason(request);
-  if (foreign) return forbiddenNdjson(foreign);
+  const guard = await guardRequest(request);
+  if (!guard.ok) return guardFailNdjson(guard);
+  const caller = guard.caller;
   const config = getGeminiConfig();
   let payload: AnalyzePayload | null = null;
   let files: File[] = [];
@@ -65,44 +76,59 @@ export async function POST(request: Request) {
 
   // 화면에서 고른 모델 (허용 목록에 없으면 기본 모델)
   const model = resolveModel(config, payload?.model);
+  // 채점 엔진: gemini(영상 직접) 또는 2단계(Gemini 인식 → 고른 엔진 채점)
+  const engine = payload?.engine ?? "gemini";
+  const metered =
+    payload && !config.mock
+      ? await meterAi(caller, { kind: "analyze", engine, paidBy: engine === "chatgpt" ? "user-plan" : "server", model })
+      : null;
+  if (metered && !metered.ok) return guardFailNdjson(metered);
+  const ticket = metered?.ticket;
   // 작업 번호가 있으면 창이 닫혀(연결이 끊겨)도 분석을 계속하고 결과를 보관. 사용자가 '취소'할 때만 멈춤
-  const jobId = payload?.jobId ?? null;
-  const jobSignal = jobId ? startJob(jobId) : null;
+  let jobId = payload?.jobId ?? null;
+  const jobSignal = jobId ? startJob(jobId, caller.id) : null;
+  if (jobId && !jobSignal) jobId = null; // 다른 사용자의 작업 번호 → 복구 없이 진행
 
   return ndjsonResponse<AnalyzeEvent>(request, async (sendToClient, clientSignal) => {
-    const signal = jobSignal ?? clientSignal;
+    // 사용자 취소(또는 창 닫힘) + 전체 제한 시간
+    const { signal, timedOut } = withTimeout(jobSignal ?? clientSignal, getEnv().AI_TIMEOUT_MS);
     const send = (event: AnalyzeEvent) => {
       sendToClient(event);
       if (jobId) recordJobEvent(jobId, event);
+      // ponytail: 2단계는 인식(Gemini) 비용만 가격표로 셈. OpenAI·Claude·Grok 서버 키 비용은 가격표에 넣으면 같이 셈
+      if (event.type === "done") ticket?.finish({ ok: true, model: event.meta.perception?.model ?? event.meta.model, usage: event.meta.perception?.usage ?? event.meta.usage });
+      if (event.type === "error") ticket?.finish({ ok: false, spent: isSpentError(event.code), model, usage: null });
     };
     const started = Date.now();
     try {
       if (!payload) throw new GeminiError("BAD_REQUEST", badRequest);
       const previous = payload.previous ?? null;
       if (config.mock) return await runMock(payload, send, signal, started);
-      if (!config.apiKey) throw new GeminiError("NO_API_KEY", NO_KEY_MESSAGE);
-
-      const ai = createGeminiClient({ ...config, apiKey: config.apiKey });
-      const parts: Part[] = [createPartFromUri(payload.file.uri, payload.file.mimeType)];
-      for (const file of files) {
-        const data = Buffer.from(await file.arrayBuffer()).toString("base64");
-        parts.push(createPartFromBase64(data, attachmentMime(file)));
-      }
-      parts.push({
-        text: buildUserPrompt({
-          mode: payload.mode,
-          promptText: payload.promptText,
-          attachments: {
-            images: files.filter((f) => attachmentKind(f) === "image").length,
-            pdfs: files.filter((f) => attachmentKind(f) === "pdf").length,
-          },
-          durationSec: payload.durationSec,
-          timeLimits: payload.timeLimits,
-          previous,
-          requests: payload.customInstructions ?? "",
-          exemplars: payload.exemplars,
-        }),
+      // Gemini 키 없이 OpenRouter로 올린 영상(local://)은 2단계 분석의 인식을 OpenRouter가 맡음
+      const localFile = isLocalUpload(payload.file.uri);
+      if (!config.apiKey && (engine === "gemini" || !localFile)) throw new GeminiError("NO_API_KEY", NO_KEY_MESSAGE);
+      const ai = config.apiKey ? createGeminiClient({ ...config, apiKey: config.apiKey }) : null;
+      const attachments = await Promise.all(
+        files.map(async (f) => ({ mime: attachmentMime(f), name: f.name, base64: Buffer.from(await f.arrayBuffer()).toString("base64") })),
+      );
+      const userPrompt = buildUserPrompt({
+        mode: payload.mode,
+        promptText: payload.promptText,
+        attachments: {
+          images: files.filter((f) => attachmentKind(f) === "image").length,
+          pdfs: files.filter((f) => attachmentKind(f) === "pdf").length,
+        },
+        durationSec: payload.durationSec,
+        timeLimits: payload.timeLimits,
+        previous,
+        requests: payload.customInstructions ?? "",
+        exemplars: payload.exemplars,
       });
+      const parts: Part[] = [
+        createPartFromUri(payload.file.uri, payload.file.mimeType),
+        ...attachments.map((a) => createPartFromBase64(a.base64, a.mime)),
+        { text: userPrompt },
+      ];
 
       const systemInstruction = buildSystemInstruction(payload.mode, { followUp: previous !== null });
       const jsonSchema = toGeminiJsonSchema(
@@ -123,6 +149,97 @@ export async function POST(request: Request) {
       };
       const baseRequest = { model, contents: [createUserContent(parts)] };
 
+      if (engine !== "gemini") {
+        // 2단계: ① Gemini가 영상에서 발화·비언어 행동만 기록 → ② 고른 엔진이 같은 채점표·지시문으로 채점
+        const target = await resolveJudge(engine, getEnv());
+        const retryStatus = (attempt: number, delayMs: number) =>
+          send({ type: "status", message: `서버가 혼잡해 ${Math.round(delayMs / 1000)}초 뒤 자동으로 다시 요청합니다 (${attempt}/2)` });
+        send({ type: "status", message: `① ${ai && !localFile ? "Gemini" : "OpenRouter의 영상 모델"}이(가) 영상에서 말과 행동을 기록하는 중… (1~3분)` });
+        const env = getEnv();
+        let perceptionModel = model;
+        const { perception, usage: perceptionUsage } =
+          ai && !localFile
+            ? await perceive({
+                ai,
+                model,
+                baseConfig: { mediaResolution: baseConfig.mediaResolution, thinkingConfig: baseConfig.thinkingConfig },
+                file: payload.file,
+                mode: payload.mode,
+                durationSec: payload.durationSec,
+                signal,
+                onRetry: retryStatus,
+              })
+            : await (async () => {
+                const video = await readLocalUpload(payload.file.uri);
+                if (!video) throw new GeminiError("FILE_EXPIRED", "보관한 분석용 영상이 만료되었어요. 다시 업로드합니다.");
+                if (!env.OPENROUTER_API_KEY) throw new GeminiError("NO_API_KEY", NO_KEY_MESSAGE);
+                const picked = env.OPENROUTER_PERCEPTION_MODEL ?? pickPerceptionModel(await openRouterModels({ base: openRouterApi(env) }));
+                if (!picked) throw new GeminiError("SERVER_BUSY", "OpenRouter에서 영상을 읽을 모델을 찾지 못했어요. 잠시 뒤 다시 시도하세요.");
+                perceptionModel = picked;
+                const r = await withRetry(
+                  () =>
+                    openRouterVideoJson({
+                      key: env.OPENROUTER_API_KEY!,
+                      model: picked,
+                      system: buildPerceptionInstruction(payload.mode),
+                      text: `영상 길이: ${payload.durationSec ? `${Math.round(payload.durationSec)}초` : "알 수 없음"}. 지시대로 기록해 JSON으로 답하세요.`,
+                      video: { mime: payload.file.mimeType, base64: video.toString("base64") },
+                      schema: perceptionSchema,
+                      signal,
+                      base: openRouterApi(env),
+                    }),
+                  { signal, retryDelay: judgeRetryDelay, onRetry: retryStatus },
+                );
+                return { perception: r.value, usage: r.usage };
+              })();
+        send({ type: "status", message: `② ${target.label}이(가) 채점표로 리포트를 쓰는 중… (${target.paidBy === "user-plan" ? "ChatGPT 플랜 사용" : "API 키 사용"})` });
+        let lastProgress = 0;
+        const { report, usage } = await judgeToReport({
+          judge: target.judge,
+          system: judgeSystem(systemInstruction, payload.mode, previous?.items.map((p) => p.id) ?? []),
+          userText: judgeUserText(userPrompt, perception),
+          attachments,
+          perception,
+          mode: payload.mode,
+          durationSec: payload.durationSec,
+          previous,
+          signal,
+          onChars: (chars) => {
+            if (Date.now() - lastProgress < 400) return;
+            lastProgress = Date.now();
+            send({ type: "progress", chars });
+          },
+          onRetry: retryStatus,
+        });
+        log.info("analyze.done", {
+          user: caller.id,
+          engine,
+          model: target.model,
+          mode: payload.mode,
+          promptVersion: PROMPT_VERSION,
+          elapsedMs: Date.now() - started,
+          quality: summarizeIssues(lintReport(report, { durationSec: payload.durationSec })),
+        });
+        send({
+          type: "done",
+          report,
+          meta: {
+            model: target.model,
+            engine,
+            paidBy: target.paidBy,
+            perception: { model: perceptionModel, usage: perceptionUsage, by: ai && !localFile ? "gemini" : "openrouter" },
+            promptVersion: PROMPT_VERSION,
+            mock: false,
+            elapsedMs: Date.now() - started,
+            usage,
+            schemaFallback: true,
+          },
+        });
+        return;
+      }
+
+      // 아래는 영상 직접 분석 (Gemini 키 필요)
+      if (!ai) throw new GeminiError("NO_API_KEY", NO_KEY_MESSAGE);
       const repeat = payload.repeat === 2 ? 2 : 1;
       const pl = payload;
       const waitingMessage =
@@ -237,11 +354,22 @@ export async function POST(request: Request) {
         runs = ok.length;
       }
 
+      log.info("analyze.done", {
+        user: caller.id,
+        model,
+        mode: pl.mode,
+        promptVersion: PROMPT_VERSION,
+        elapsedMs: Date.now() - started,
+        quality: summarizeIssues(lintReport(report, { durationSec: pl.durationSec })),
+      });
       send({
         type: "done",
         report,
         meta: {
           model,
+          engine: "gemini",
+          paidBy: getEnv().hosted ? "server" : "own-key",
+          promptVersion: PROMPT_VERSION,
           mock: false,
           elapsedMs: Date.now() - started,
           usage,
@@ -250,9 +378,16 @@ export async function POST(request: Request) {
         },
       });
     } catch (err) {
-      if (signal.aborted) return;
+      if (timedOut()) {
+        send({ type: "error", code: "SERVER_BUSY", message: "AI 응답이 제한 시간 안에 끝나지 않았어요. 잠시 뒤 다시 분석해 주세요." });
+        return;
+      }
+      if (signal.aborted) {
+        ticket?.finish({ ok: false, spent: true, model, usage: null });
+        return;
+      }
       const e = toGeminiError(err, model, "analyze");
-      console.error("[api/gemini/analyze]", e.code, err);
+      log.error("analyze.failed", { user: caller.id, code: e.code, model, err });
       send({ type: "error", code: e.code, message: e.message, detail: e.detail });
     }
   });
@@ -325,6 +460,6 @@ async function runMock(payload: AnalyzePayload, send: (e: AnalyzeEvent) => void,
   send({
     type: "done",
     report,
-    meta: { model: "mock", mock: true, elapsedMs: Date.now() - started, usage: null, schemaFallback: false },
+    meta: { model: "mock", mock: true, elapsedMs: Date.now() - started, usage: null, schemaFallback: false, promptVersion: PROMPT_VERSION },
   });
 }

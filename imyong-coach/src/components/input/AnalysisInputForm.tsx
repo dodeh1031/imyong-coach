@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { CircleCheck, FileText, History, Sparkles, Timer, Video } from "lucide-react";
@@ -8,7 +9,10 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { CompareWithPrevious } from "@/components/input/CompareWithPrevious";
 import { AdvancedSettings } from "@/components/input/AdvancedSettings";
 import { ModeToggle } from "@/components/input/ModeToggle";
+import { EnginePicker } from "@/components/input/EnginePicker";
 import { ModelPicker } from "@/components/input/ModelPicker";
+import { PhoneInboxBanner } from "@/components/input/PhoneInboxBanner";
+import { QuickStart } from "@/components/input/QuickStart";
 import { PlanBanner } from "@/components/input/PlanBanner";
 import { ProblemBar } from "@/components/input/ProblemBar";
 import { PromptInput } from "@/components/input/PromptInput";
@@ -38,6 +42,7 @@ export function AnalysisInputForm() {
       sameFiles(s.analyzedInput?.files, s.promptFiles.map((f) => f.file)) &&
       sameLimits(s.analyzedInput?.timeLimits, limitsForMode(s.timeLimits, s.mode)) &&
       s.analyzedInput?.model === s.modelChoice &&
+      (s.analyzedInput?.engine ?? "gemini") === s.engine &&
       s.analyzedInput?.compareWith === s.compareWith &&
       s.analyzedInput?.requests === s.requests[s.mode].trim() &&
       (s.analyzedInput?.repeat ?? 1) === (s.stabilize ? 2 : 1),
@@ -50,6 +55,8 @@ export function AnalysisInputForm() {
 
   return (
     <div className="space-y-6">
+      <QuickStart />
+      <PhoneInboxBanner />
       <PlanBanner />
       <Card>
         <CardHeader step={1} title="평가 모드" description="연습한 시험 유형을 고르면 분석 기준이 달라집니다." />
@@ -57,6 +64,9 @@ export function AnalysisInputForm() {
           <ModeToggle />
           <div className="border-t border-slate-100 pt-4">
             <ModelPicker />
+          </div>
+          <div className="border-t border-slate-100 pt-4">
+            <EnginePicker />
           </div>
           <div className="border-t border-slate-100 pt-4">
             <AdvancedSettings />
@@ -84,7 +94,7 @@ export function AnalysisInputForm() {
           </div>
         </Card>
 
-        <Card className="lg:sticky lg:top-20">
+        <Card outerClassName="lg:sticky lg:top-20 lg:self-start">
           <CardHeader step={3} title="연습 영상" description="파일을 올리거나 웹캠으로 바로 녹화하세요." />
           <div className="space-y-3 p-5">
             <VideoInput />
@@ -102,7 +112,7 @@ export function AnalysisInputForm() {
         </Card>
       </div>
 
-      <div className="sticky bottom-2 z-20 sm:bottom-4">
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 sm:bottom-4">
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur sm:p-4">
           {/* 휴대폰: 화면을 덜 가리도록 한 줄 (꼭 필요한 영상 상태만) */}
           <p className={clsx("flex items-center gap-1.5 text-sm sm:hidden", hasVideo ? "text-slate-700" : "text-slate-500")}>
@@ -123,15 +133,14 @@ export function AnalysisInputForm() {
             >
               샘플 리포트 보기
             </Link>
-            <button
-              type="button"
+            <Button
+              label={running ? "진행 상황 보기" : unchanged ? "리포트 보기" : "AI 분석 시작"}
+              variant="primary"
+              size="lg"
+              isDisabled={!hasVideo}
               onClick={handleStart}
-              disabled={!hasVideo}
-              className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-            >
-              <Sparkles className={clsx("size-4", running && "animate-pulse")} aria-hidden />
-              {running ? "진행 상황 보기" : unchanged ? "리포트 보기" : "AI 분석 시작"}
-            </button>
+              icon={<Sparkles className={clsx("size-4", running && "animate-pulse")} aria-hidden />}
+            />
           </div>
         </div>
       </div>
