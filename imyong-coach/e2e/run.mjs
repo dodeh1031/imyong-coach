@@ -70,6 +70,7 @@ async function startApp(fakeUrl) {
     throw new Error(`${APP_PORT}번 포트를 이미 다른 프로그램이 쓰고 있어요. 그 프로그램을 끄거나 E2E_APP_PORT로 다른 포트를 지정하세요.`);
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.rmSync(path.join(OUT_DIR, "data"), { recursive: true, force: true });
   const logFile = fs.openSync(path.join(OUT_DIR, "next-start.log"), "w");
   const child = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(APP_PORT)], {
     cwd: ROOT,
@@ -82,6 +83,13 @@ async function startApp(fakeUrl) {
       GEMINI_MODEL: "gemini-4-argon",
       GEMINI_MOCK: "",
       GEMINI_THINKING_LEVEL: "",
+      // 2단계 분석(채점 엔진 OpenAI)도 가짜 서버로
+      OPENAI_API_KEY: "fake-openai-key",
+      OPENAI_MODEL: "gpt-fake",
+      OPENAI_BASE_URL: `${fakeUrl}/v1`,
+      APP_MODE: "",
+      // 화면에서 저장한 설정·토큰이 섞이지 않게 점검 전용 데이터 폴더
+      IMYONG_DATA_DIR: path.join(OUT_DIR, "data"),
       // 새 버전 확인: 가짜 GitHub에 묻고, ZIP으로 받은 것처럼 (저장소 안에서 돌리므로)
       UPDATE_CHECK_URL: fakeUrl,
       UPDATE_INSTALL_KIND: "zip",

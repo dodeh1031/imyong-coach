@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ENGINE_IDS, type EngineId, type EngineInfo, type PaidBy, type PerceptionBy } from "@/lib/ai/types";
 import { evalModeSchema, type AnalysisReport } from "@/lib/schema/report";
 import { exemplarSchema } from "@/lib/exemplars";
 import { timeLimitsSchema } from "@/lib/timeLimits";
@@ -21,6 +22,14 @@ export type GeminiErrorCode =
   | "BAD_RESPONSE"
   | "TRUNCATED"
   | "BLOCKED"
+  /** hosted: 로그인이 필요함 */
+  | "AUTH_REQUIRED"
+  /** hosted: 분당 제한·일일 할당량·월 예산 */
+  | "QUOTA"
+  /** ChatGPT 플랜(또는 앱별) 사용 한도 도달 — 다른 결제 경로로 자동 전환하지 않음 */
+  | "PLAN_LIMIT"
+  /** ChatGPT 플랜 사용 불가(계정·지역·연결 해제 등) — 다시 연결 필요 */
+  | "PLAN_UNAVAILABLE"
   | "UNKNOWN";
 
 export interface UploadedFileInfo {
@@ -66,6 +75,14 @@ export interface AnalysisMeta {
   schemaFallback: boolean;
   /** 점수 안정화로 채점한 횟수 (켜지 않았으면 없음) */
   runs?: number;
+  /** 지시문 버전 (src/lib/gemini/server/prompt.ts의 PROMPT_VERSION, 예전 기록에는 없음) */
+  promptVersion?: string;
+  /** 채점 엔진 (없으면 gemini — 예전 기록) */
+  engine?: EngineId;
+  /** 이번 분석 비용을 낸 곳 */
+  paidBy?: PaidBy;
+  /** 2단계 분석: 영상 인식(Gemini) 모델·토큰 */
+  perception?: { model: string; usage: TokenUsage | null; by?: PerceptionBy };
 }
 
 export type ErrorEvent = {
@@ -104,6 +121,8 @@ export const analyzePayloadSchema = z.object({
   exemplars: z.array(exemplarSchema).max(3).optional().catch(undefined),
   /** 점수 안정화: 2면 두 번 채점해 평균 */
   repeat: z.union([z.literal(1), z.literal(2)]).optional().catch(1),
+  /** 채점 엔진 (없으면 gemini). 쓸 수 없는 엔진이면 서버가 안내 */
+  engine: z.enum(ENGINE_IDS).optional().catch(undefined),
   /** 작업 번호 (있으면 창이 닫혀도 서버가 분석을 끝까지 하고 결과를 보관 — 다음에 열 때 복구) */
   jobId: z
     .string()
@@ -121,4 +140,9 @@ export interface GeminiClientConfig {
   options: { id: string; label: string; badge: string; description: string }[];
   /** .env.local의 GEMINI_MODEL이 목록에 없어 쓰지 않는 경우 그 값 */
   ignoredModel?: string | null;
+  /** 배포 모드와 고를 수 있는 채점 엔진 (예전 서버 응답에는 없음) */
+  appMode?: "local" | "hosted" | "web";
+  engines?: EngineInfo[];
+  /** 쓸 수 있는 엔진이 하나도 없고 처음 연결을 마치지 않음 → 첫 화면에서 'AI 연결'로 안내 */
+  needsSetup?: boolean;
 }
