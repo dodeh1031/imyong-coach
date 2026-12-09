@@ -17,7 +17,7 @@ npm run e2e -- --no-build      # 빌드 확인 건너뛰기
 3. 가짜 Gemini(3999번, 새 버전 확인용 가짜 GitHub 포함)와 `next start`(3100번, `127.0.0.1`)를 켭니다. 포트는 `E2E_FAKE_PORT`·`E2E_APP_PORT`로 바꿀 수 있습니다.
 4. `specs/*.mjs`를 이름 순서대로 실행하고 결과를 보여 줍니다. 스크린샷·PDF·서버 로그는 `e2e/.output/`에 남습니다.
 
-필요한 것: Node 20 이상, Playwright + Chromium(Claude 클라우드 환경에는 미리 설치됨. 내 컴퓨터라면 `npm i -D playwright && npx playwright install chromium`), ffmpeg.
+필요한 것: Node 22.13 이상, Playwright + Chromium(Claude 클라우드 환경에는 미리 설치됨. 내 컴퓨터라면 `npm i -D playwright && npx playwright install chromium`), ffmpeg.
 
 ## 점검 목록
 

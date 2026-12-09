@@ -90,7 +90,7 @@ SIWC 플랜 사용의 제약(1차 문서, [Preview limitations](https://develope
 | 로그인 | 없음(지금과 동일) | **Google·카카오·네이버 OAuth**(better-auth) |
 | AI 비용 | 내 `.env.local` 키 또는 **내 ChatGPT 구독** | 운영자 서버 키(할당량·월 예산 상한) |
 | 상태 | 브라우저(IndexedDB) | 브라우저 + 서버 SQLite(사용자·세션·사용량) |
-| 요구 Node | 20+ (지금과 동일, SQLite 안 씀) | 22.13+ (`node:sqlite`) |
+| 요구 Node | 20+ (지금과 동일, SQLite 안 씀) → **이후 22.13+로 올림**(Node 20 지원 종료, `@google/genai`·eslint가 22 이상 요구) | 22.13+ (`node:sqlite`) |
 
 ### 모듈 경계 (파일 이동 최소화)
 ```
@@ -112,7 +112,7 @@ test/               node:test 단위 테스트(Playwright 없이 몇 초)
 ### 저장소 선택: `node:sqlite` (hosted 모드만)
 - 왜: Node 22.13+에 내장 → 새 네이티브 의존성 없음(better-sqlite3 빌드 문제 없음), better-auth가 `DatabaseSync`를 직접 지원, 단일 서버 배포(VM·컨테이너 1대)에 충분.
 - 한계(`ponytail:` 주석으로 표시): 단일 인스턴스 전제. 서버리스(Vercel 등)·수평 확장이 필요해지면 Postgres(better-auth Kysely 어댑터 교체) + 분당 제한을 Redis로. 분석 기록은 여전히 브라우저에 있으므로 DB가 커지지 않음.
-- local 모드는 DB를 아예 열지 않음(Node 20 사용자·`.bat` 흐름 보호). ChatGPT 자격 증명은 `.data/chatgpt-credentials.json`(권한 0600, AES-256-GCM 암호화)에 저장 — 1차 문서가 권하는 "로컬 파일" 방식.
+- local 모드는 DB를 아예 열지 않음(필요 없는 SQLite 파일·실험 경고를 만들지 않으려고). ChatGPT 자격 증명은 `.data/chatgpt-credentials.json`(권한 0600, AES-256-GCM 암호화)에 저장 — 1차 문서가 권하는 "로컬 파일" 방식.
 
 ### 요청 보호·비용
 - 모든 API 라우트 입구를 `guardRequest()` 하나로: local=기존 검사, hosted=세션 필수 + 출처 검사 + (AI 요청이면) 분당 제한 + 일일 할당량 + 월 예산.
