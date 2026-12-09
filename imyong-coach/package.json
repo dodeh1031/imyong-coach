@@ -14,19 +14,19 @@
     "eval": "node evals/run.mjs"
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.21",
-    "@astryxdesign/theme-neutral": "0.7.21",
+    "@astryxdesign/core": "0.7.22",
+    "@astryxdesign/theme-neutral": "0.7.22",
     "@ffmpeg/core": "^0.12.10",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
-    "@google/genai": "^3.4.0",
+    "@google/genai": "^3.8.0",
     "@stylexjs/stylex": "0.19.2",
     "better-auth": "^1.7.30",
     "clsx": "^2.1.1",
     "jose": "^6.3.1",
-    "lucide-react": "^1.73.0",
+    "lucide-react": "^1.89.0",
     "motion": "15.0.2",
-    "next": "16.5.0",
+    "next": "16.5.1",
     "pretendard": "1.3.9",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
@@ -37,7 +37,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.21",
+    "@astryxdesign/cli": "0.7.22",
     "@radix-ui/colors": "^3.0.0",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "^22.20.7",
@@ -45,7 +45,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10.16.0",
-    "eslint-config-next": "16.5.0",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.5",
     "typescript": "~6.0.3"
   }
