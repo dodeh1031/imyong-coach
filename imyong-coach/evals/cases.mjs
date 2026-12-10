@@ -5,6 +5,7 @@
 export const CASES = [
   { name: "수업실연 샘플은 깨끗함", mode: "demo", mutate: () => {}, expect: { clean: true } },
   { name: "심층면접 샘플은 깨끗함", mode: "interview", mutate: () => {}, expect: { clean: true } },
+  { name: "수업나눔(경기) 샘플은 깨끗함", mode: "share", mutate: () => {}, expect: { clean: true } },
   {
     name: "발화 기록에 없는 인용(지어낸 말)",
     mode: "demo",

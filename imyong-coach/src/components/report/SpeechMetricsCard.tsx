@@ -5,7 +5,9 @@ import clsx from "clsx";
 import { AudioLines, ScrollText, Search } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { TimestampButton } from "@/components/report/TimestampButton";
-import { formatSeconds } from "@/lib/format";
+import { useVideoSeek } from "@/components/report/VideoSeekContext";
+import { formatSeconds, parseTimestamp } from "@/lib/format";
+import type { Citation, CitationTone } from "@/lib/transcriptEvidence";
 import type { EvalMode, TranscriptChunk } from "@/lib/schema/report";
 import { PACE_REFERENCE, computeSpeechMetrics, findSpeechHabits } from "@/lib/speech";
 
@@ -237,19 +239,40 @@ export function Highlighted({ text, query = "" }: { text: string; query?: string
   return <>{parts}</>;
 }
 
-/** 발화 기록 전체 (검색 가능, 타임스탬프로 영상 이동) */
-export function TranscriptCard({ transcript }: { transcript: TranscriptChunk[] | undefined }) {
+const CITE_CHIP: Record<CitationTone, string> = {
+  good: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  warn: "bg-amber-50 text-amber-900 ring-amber-200",
+  bad: "bg-rose-50 text-rose-800 ring-rose-200",
+  info: "bg-indigo-50 text-indigo-800 ring-indigo-200",
+};
+
+/**
+ * 발화 기록 전체 (검색 가능, 타임스탬프로 영상 이동).
+ * citations: 리포트가 '근거'로 든 발화(채점 근거·구간 피드백·만능틀·첫 문장) — 표시하고, 그 말을 누르면 영상이 그 장면으로 이동
+ */
+export function TranscriptCard({
+  transcript,
+  citations,
+}: {
+  transcript: TranscriptChunk[] | undefined;
+  citations?: Map<number, Citation[]>;
+}) {
   const [query, setQuery] = useState("");
+  const [onlyCited, setOnlyCited] = useState(false);
+  const { hasVideo, seekTo } = useVideoSeek();
   if (!transcript || transcript.length === 0) return null;
   const q = query.trim().toLowerCase();
-  const shown = q ? transcript.filter((c) => c.text.toLowerCase().includes(q)) : transcript;
+  const citedCount = citations?.size ?? 0;
+  const shown = transcript
+    .map((c, i) => ({ c, i }))
+    .filter(({ c, i }) => (!q || c.text.toLowerCase().includes(q)) && (!onlyCited || citations?.has(i)));
 
   return (
     <Card>
       <CardHeader
         icon={ScrollText}
         title="발화 기록"
-        description="AI가 들리는 그대로 받아 적은 내용 · 만능틀 표현을 검색해 보세요"
+        description="AI가 들리는 그대로 받아 적은 내용 · 평가의 근거가 된 말은 표시돼요(눌러서 그 장면으로 이동) · 만능틀 표현을 검색해 보세요"
       />
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3 print:hidden">
         <label className="relative min-w-48 flex-1">
@@ -263,23 +286,67 @@ export function TranscriptCard({ transcript }: { transcript: TranscriptChunk[] |
             className="w-full rounded-lg border border-slate-300 py-1.5 pl-8 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
           />
         </label>
+        {citedCount > 0 && (
+          <button
+            type="button"
+            aria-pressed={onlyCited}
+            onClick={() => setOnlyCited((v) => !v)}
+            className={clsx(
+              "min-h-9 rounded-lg px-3 text-xs font-semibold ring-1 transition-colors",
+              onlyCited ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-indigo-800 ring-indigo-200 hover:bg-indigo-50",
+            )}
+          >
+            근거로 쓰인 발화만 ({citedCount})
+          </button>
+        )}
         <span className="flex items-center gap-2 text-xs text-slate-500">
           <mark className="rounded bg-amber-100 px-1 text-amber-900">군말</mark>
           <span className="underline decoration-slate-400 decoration-dotted underline-offset-4">말버릇 후보</span>
           <span>
-            {q ? `${shown.length}개 찾음` : `발화 ${transcript.length}개`}
+            {q ? `${shown.length}개 찾음` : onlyCited ? `${shown.length}개 보임` : `발화 ${transcript.length}개`}
           </span>
         </span>
       </div>
       <ol className="divide-y divide-slate-50">
-        {shown.map((c, i) => (
-          <li key={`${c.start}-${i}`} className={clsx("flex gap-3 px-5 py-2.5 text-sm")}>
-            <TimestampButton start={c.start} />
-            <p className="min-w-0 flex-1 leading-relaxed text-slate-700">
-              <Highlighted text={c.text} query={query} />
-            </p>
-          </li>
-        ))}
+        {shown.map(({ c, i }) => {
+          const cites = citations?.get(i);
+          return (
+            <li
+              key={`${c.start}-${i}`}
+              data-cited={cites ? "true" : undefined}
+              className={clsx("flex items-start gap-3 px-5 py-2.5 text-sm", cites && "border-l-4 border-indigo-300 bg-indigo-50/40")}
+            >
+              <TimestampButton start={c.start} />
+              <div className="min-w-0 flex-1">
+                {cites ? (
+                  <button
+                    type="button"
+                    onClick={() => seekTo(parseTimestamp(c.start))}
+                    disabled={!hasVideo}
+                    title={hasVideo ? `${c.start} 장면으로 이동` : "영상을 업로드하면 해당 장면으로 이동할 수 있어요"}
+                    className="block w-full rounded text-left leading-relaxed text-slate-800 enabled:hover:bg-indigo-100/60 disabled:cursor-default"
+                  >
+                    <Highlighted text={c.text} query={query} />
+                  </button>
+                ) : (
+                  <p className="leading-relaxed text-slate-700">
+                    <Highlighted text={c.text} query={query} />
+                  </p>
+                )}
+                {cites && (
+                  <ul aria-label="이 말이 근거로 쓰인 곳" className="mt-1.5 space-y-1">
+                    {cites.map((x) => (
+                      <li key={`${x.kind}-${x.label}`} className="flex flex-wrap items-start gap-x-2 gap-y-0.5 text-xs">
+                        <span className={clsx("shrink-0 rounded-full px-2 py-0.5 font-medium ring-1", CITE_CHIP[x.tone])}>{x.label}</span>
+                        {x.note && <span className="min-w-0 flex-1 basis-48 text-slate-600">{x.note}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </li>
+          );
+        })}
         {shown.length === 0 && <li className="px-5 py-6 text-center text-sm text-slate-500">찾는 표현이 없어요.</li>}
       </ol>
     </Card>

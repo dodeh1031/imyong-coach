@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { create } from "zustand";
+import { MODE_META } from "@/lib/constants";
 import type { Alternative, EvalMode, SegmentFeedback } from "@/lib/schema/report";
 import { touchSetting } from "@/lib/settingsMeta";
 
@@ -70,7 +71,7 @@ export const exemplarTitle = (e: Exemplar) => (e.kind === "segment" ? e.title : 
 /** AI 지시문에 넣을 예시 블록 (서버에서 사용) */
 export function exemplarPromptLines(list: Exemplar[] | undefined, mode: EvalMode): string[] {
   if (!list?.length) return [];
-  const altName = mode === "demo" ? "대체 발문" : "대체 답변";
+  const altName = MODE_META[mode].alternativeLabel;
   const lines = [
     "[선생님이 고른 좋은 피드백 예시 — 피드백의 문체·구체성·깊이만 참고하세요. 다른 영상에서 나온 내용이므로 그대로 옮기거나 이번 영상의 근거·점수로 쓰지 마세요.]",
   ];
@@ -142,8 +143,8 @@ interface ExemplarState {
 
 export const useExemplarStore = create<ExemplarState>()((set, get) => ({
   loaded: false,
-  byMode: { demo: [], interview: [] },
-  on: { demo: true, interview: true },
+  byMode: { demo: [], interview: [], share: [] },
+  on: { demo: true, interview: true, share: true },
   load: () => {
     if (get().loaded || typeof window === "undefined") return;
     const onOf = (mode: EvalMode) => {
@@ -153,7 +154,11 @@ export const useExemplarStore = create<ExemplarState>()((set, get) => ({
         return true;
       }
     };
-    set({ loaded: true, byMode: { demo: read("demo"), interview: read("interview") }, on: { demo: onOf("demo"), interview: onOf("interview") } });
+    set({
+      loaded: true,
+      byMode: { demo: read("demo"), interview: read("interview"), share: read("share") },
+      on: { demo: onOf("demo"), interview: onOf("interview"), share: onOf("share") },
+    });
   },
   toggle: (mode, e) => {
     const cur = get().byMode[mode];

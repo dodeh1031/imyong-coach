@@ -51,6 +51,7 @@ const error = (res, code, status, message) => json(res, code, { error: { code, m
 
 export async function startFakeGemini(port) {
   const samples = await loadSamples();
+  const { SAMPLE_LESSON_PLAN_RESULT } = await importApp("src/lib/mock/sampleLessonPlan.ts");
   let mode = "ok";
   let rejectedOnce = false;
   let fileGets = 0;
@@ -124,7 +125,7 @@ export async function startFakeGemini(port) {
       const system = JSON.stringify(payload.systemInstruction || "");
       // 2단계 분석의 ① 인식: 발화 기록 + 비언어 관찰만 (샘플 리포트의 발화 기록 사용)
       if (system.includes("기록자")) {
-        const which = system.includes("심층면접") ? "interview" : "demo";
+        const which = system.includes("수업나눔") ? "share" : system.includes("심층면접") ? "interview" : "demo";
         generateLog.push({ model: g[1], mode, kind: "perception", payload, userText });
         const perception = {
           transcript: samples[which].transcript,
@@ -134,6 +135,16 @@ export async function startFakeGemini(port) {
         return json(res, 200, {
           candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(perception) }] }, finishReason: "STOP", index: 0 }],
           usageMetadata: { promptTokenCount: 30000, candidatesTokenCount: 2000, totalTokenCount: 32000 },
+          modelVersion: g[1],
+        });
+      }
+      // 인천 교수·학습과정안 쓰기 연습: 글만 읽고 점검표 피드백 (빈 글이면 오류 확인용으로 모드를 따로 둠)
+      if (system.includes("교수·학습과정안 작성' 코치")) {
+        generateLog.push({ model: g[1], mode, kind: "lessonPlan", payload, userText });
+        if (mode === "bad-key") return error(res, 400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.");
+        return json(res, 200, {
+          candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(SAMPLE_LESSON_PLAN_RESULT) }] }, finishReason: "STOP", index: 0 }],
+          usageMetadata: { promptTokenCount: 4000, candidatesTokenCount: 1200, totalTokenCount: 5200 },
           modelVersion: g[1],
         });
       }
@@ -178,7 +189,8 @@ export async function startFakeGemini(port) {
       const payload = JSON.parse(body.toString("utf8"));
       generateLog.push({ kind: "responses", mode, auth: req.headers.authorization, payload });
       if (mode === "plan-limit") return json(res, 429, { error: { code: "subscription_sharing_usage_limit_exceeded", message: "limit" } });
-      const which = String(payload.instructions).includes("[심층면접 작성 순서]") ? "interview" : "demo";
+      const instr = String(payload.instructions);
+      const which = instr.includes("[수업나눔·수업설계역량 작성 순서]") ? "share" : instr.includes("[심층면접 작성 순서]") ? "interview" : "demo";
       const { transcript: _t, ...judged } = samples[which];
       void _t;
       const text = JSON.stringify(judged);
@@ -223,7 +235,9 @@ export async function startFakeGemini(port) {
 
       const sys = JSON.stringify(payload.systemInstruction || "");
       // 호출마다 점수를 조금씩 바꿔 기록 그래프 테스트에 변화를 줌
-      const base = structuredClone(sys.includes("심층면접 채점표") ? samples.interview : samples.demo);
+      const base = structuredClone(
+        sys.includes("수업나눔·수업설계역량 점검표") ? samples.share : sys.includes("심층면접 채점표") ? samples.interview : samples.demo,
+      );
       const k = generateLog.length;
       let h = 0;
       for (const area of Object.values(base.scores))

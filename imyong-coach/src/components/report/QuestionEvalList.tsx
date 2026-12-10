@@ -1,6 +1,6 @@
 import { Check, CornerDownRight, MessagesSquare, Plus } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { TailPracticeButton } from "@/components/report/TailPracticeButton";
+import { TailPracticeAllButton, TailPracticeButton } from "@/components/report/TailPracticeButton";
 import { ScorePips } from "@/components/report/ScorePips";
 import { TimestampButton } from "@/components/report/TimestampButton";
 import {
@@ -110,6 +110,7 @@ export function QuestionEvalList({ questions }: { questions: QuestionEval[] }) {
                       </li>
                     ))}
                   </ul>
+                  <TailPracticeAllButton questions={q.tailQuestions.map((t) => t.question)} base={q.question} />
                 </div>
               )}
             </li>

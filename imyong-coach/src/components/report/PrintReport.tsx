@@ -23,6 +23,7 @@ import { getRubric, overallScore } from "@/lib/rubrics";
 import type { AnalysisReport } from "@/lib/schema/report";
 import type { SelfScore } from "@/lib/selfScore";
 import { hasLimits, koreanDuration, type TimeLimits } from "@/lib/timeLimits";
+import { citationsByChunk } from "@/lib/transcriptEvidence";
 
 export interface PrintInfo {
   title: string;
@@ -161,6 +162,7 @@ export function PrintableReport({
   includeTranscript: boolean;
 }) {
   const rubric = getRubric(report.mode);
+  const citations = citationsByChunk(report);
   const showSelf = aiAvailable && selfScore?.mode === report.mode;
   const time = timeLimits && hasLimits(timeLimits)
     ? [
@@ -200,7 +202,7 @@ export function PrintableReport({
         </dl>
         {info.promptText.trim() && (
           <div className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-sm">
-            <p className="text-xs font-medium text-slate-500">{report.mode === "demo" ? "수업 조건" : "면접 문항"}</p>
+            <p className="text-xs font-medium text-slate-500">{report.mode === "demo" ? "수업 조건" : report.mode === "share" ? "수업나눔 문항" : "면접 문항"}</p>
             <p className="whitespace-pre-wrap">{info.promptText}</p>
           </div>
         )}
@@ -213,7 +215,7 @@ export function PrintableReport({
           <FollowUpCard followUp={report.followUp} currentOverall={overallScore(rubric, report.scores)} />
         )}
         {report.mode === "interview" && <DomainSummary scores={report.scores} />}
-        {report.mode === "demo" && <ConditionChecks checks={report.conditionChecks} />}
+        {report.mode !== "interview" && <ConditionChecks checks={report.conditionChecks} mode={report.mode} />}
         {report.mode === "demo" && report.flowChecklist && <FlowChecklistCard checklist={report.flowChecklist} />}
         <TimeUsageCard report={report} durationSec={durationSec} timeLimits={timeLimits} />
         {report.mode === "interview" && <StudyFeedbackForm report={report} />}
@@ -224,7 +226,7 @@ export function PrintableReport({
         {report.mode === "interview" && <SelfChecklist checklist={report.checklist} />}
         <SpeechMetricsCard transcript={report.transcript} mode={report.mode} durationSec={durationSec} />
         {showSelf && <SelfScorePanel rubric={rubric} selfScore={selfScore} canScore aiScores={report.scores} />}
-        {includeTranscript && <TranscriptCard transcript={report.transcript} />}
+        {includeTranscript && <TranscriptCard transcript={report.transcript} citations={citations} />}
       </div>
 
       <footer className="mt-6 border-t border-slate-200 pt-2 text-xs text-slate-500">

@@ -17,10 +17,12 @@ export interface ExamTimes {
   instantMin: number | null;
 }
 
-export const PLAN_PRESETS: Record<EvalMode, number[]> = { demo: [10, 20, 30, 60], interview: [5, 10, 15, 20] };
+export const PLAN_PRESETS: Record<EvalMode, number[]> = { demo: [10, 20, 30, 60], interview: [5, 10, 15, 20], share: [5, 10, 20] };
 const DEFAULT_TIMES: Record<EvalMode, ExamTimes> = {
   demo: { planMin: 20, lessonMin: 15, preparedMin: null, instantMin: null },
   interview: { planMin: 10, lessonMin: null, preparedMin: 10, instantMin: 5 },
+  // 경기 수업설계역량(2026학년도~): 구상형 1문항 답변 5분. 구상실 20분은 수업실연 문항과 함께 쓰는 시간이라 혼자 연습할 땐 10분으로
+  share: { planMin: 10, lessonMin: null, preparedMin: 5, instantMin: null },
 };
 
 /** 문제의 시간 조건 + 이 컴퓨터에 기억한 구상 시간으로 기본값 */
@@ -87,7 +89,7 @@ export function loadExamPrefs(): ExamPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null") as Partial<ExamPrefs> | null;
     const planMin: ExamPrefs["planMin"] = {};
-    for (const m of ["demo", "interview"] as const) {
+    for (const m of ["demo", "interview", "share"] as const) {
       const v = raw?.planMin?.[m];
       if (typeof v === "number" && v > 0 && v <= 180) planMin[m] = v;
     }

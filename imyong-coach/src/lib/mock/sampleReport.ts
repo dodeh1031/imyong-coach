@@ -1,3 +1,4 @@
+import { SAMPLE_SHARE } from "@/lib/mock/sampleShare";
 import type { AnalysisReport, DemoReport, EvalMode, InterviewReport, TranscriptChunk } from "@/lib/schema/report";
 
 /**
@@ -322,6 +323,7 @@ const SAMPLE_INTERVIEW: InterviewReport = {
       opening: { quote: "음, 통합교육은 정말 중요하다고 생각합니다.", conclusionFirst: false, note: "\"담임 선생님의 부담에 공감하며 협력을 이끌어 낼 방안 두 가지를 말씀드리겠습니다\"로 문항이 묻는 결론부터 시작하세요." },
       tailQuestions: [
         { question: "협력교수를 제안했는데 담임교사가 계속 거절하면 어떻게 하시겠습니까?", intent: "교직관·인격 및 소양 — 갈등 상황에서의 관계 조정 능력과 끈기", answerGuide: "동료의 부담을 먼저 줄이는 작은 협력부터 시작하겠습니다. 학생 행동 기록을 함께 보는 10분 협의로 신뢰를 쌓고, 성공 사례가 생기면 협력교수를 다시 제안하겠습니다." },
+        { question: "담임교사는 동의했는데 보호자가 '다른 아이들에게 방해가 된다'며 통합 참여를 반대하면 어떻게 조율하시겠습니까?", intent: "의사소통·협력 — 이해관계가 다른 두 사람 사이에서 학생 중심으로 조율하는 능력", answerGuide: "보호자의 걱정을 먼저 듣고 인정한 뒤, 학생의 IEP 목표와 통합 참여의 이점을 근거로 설명하겠습니다. 한 시간만 시범으로 참여하고 결과를 함께 확인하자고 제안하겠습니다." },
       ],
     },
     {
@@ -539,4 +541,5 @@ const SAMPLE_INTERVIEW: InterviewReport = {
 export const SAMPLE_REPORTS: Record<EvalMode, AnalysisReport> = {
   demo: SAMPLE_DEMO,
   interview: SAMPLE_INTERVIEW,
+  share: SAMPLE_SHARE,
 };

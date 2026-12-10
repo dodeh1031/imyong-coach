@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ClipboardPen, FileJson, FolderOpen, History, Info, LoaderCircle, Video, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -39,6 +39,7 @@ import type { AnalysisReport } from "@/lib/schema/report";
 import { useSessionStore, type ViewingRecord } from "@/lib/store";
 import type { SelfScore } from "@/lib/selfScore";
 import { limitsForMode, type TimeLimits } from "@/lib/timeLimits";
+import { citationsByChunk } from "@/lib/transcriptEvidence";
 
 /** 자기 채점 탭에 필요한 정보 */
 interface SelfScoreContext {
@@ -452,23 +453,16 @@ function ReportTabs({
   const selfDone = self.score?.mode === report.mode;
   const rubric = getRubric(report.mode);
   const altLabel = MODE_META[report.mode].alternativeLabel;
+  // 발화 기록에 '이 말이 평가의 근거' 표시를 달기 위한 연결 (리포트가 바뀔 때만 다시 계산)
+  const citations = useMemo(() => citationsByChunk(report), [report]);
 
   const followUpTab: TabItem<TabId>[] = report.followUp
     ? [{ id: "followUp", label: "지난 피드백", count: report.followUp.items.length }]
     : [];
   // 자주 보는 탭을 앞에, 자세한 점검 탭은 '자세히' 뒤에 작게 (모두 같은 탭 목록)
   const modeTabs: TabItem<TabId>[] =
-    report.mode === "demo"
+    report.mode === "interview"
       ? [
-          { id: "overview", label: "종합" },
-          { id: "segments", label: "구간 피드백", count: report.segments.length },
-          { id: "alternatives", label: altLabel, count: report.alternatives.length },
-          { id: "rubric", label: "채점표" },
-          { id: "self", label: selfDone ? "자기 채점 ✓" : "자기 채점" },
-          ...(report.flowChecklist ? [{ id: "flow" as const, label: "수업 흐름", group: "more" as const }] : []),
-          { id: "speech", label: "말하기", group: "more" },
-        ]
-      : [
           { id: "overview", label: "종합" },
           { id: "questions", label: "문항별", count: report.questions.length },
           { id: "segments", label: "구간 피드백", count: report.segments.length },
@@ -477,6 +471,16 @@ function ReportTabs({
           { id: "self", label: selfDone ? "자기 채점 ✓" : "자기 채점" },
           { id: "studyForm", label: "스터디 양식", group: "more" },
           { id: "checklist", label: "자기점검표", group: "more" },
+          { id: "speech", label: "말하기", group: "more" },
+        ]
+      : [
+          // 수업실연·수업나눔(경기): 구간 피드백 중심. 수업 흐름 점검은 수업실연에만 있음
+          { id: "overview", label: "종합" },
+          { id: "segments", label: "구간 피드백", count: report.segments.length },
+          { id: "alternatives", label: altLabel, count: report.alternatives.length },
+          { id: "rubric", label: "채점표" },
+          { id: "self", label: selfDone ? "자기 채점 ✓" : "자기 채점" },
+          ...(report.mode === "demo" && report.flowChecklist ? [{ id: "flow" as const, label: "수업 흐름", group: "more" as const }] : []),
           { id: "speech", label: "말하기", group: "more" },
         ];
   // '지난 피드백' 탭은 종합 바로 다음
@@ -504,7 +508,7 @@ function ReportTabs({
             <QualityNote report={report} durationSec={timing.durationSec} />
             <NextPracticeCard report={report} />
             {report.mode === "interview" && <DomainSummary scores={report.scores} />}
-            {report.mode === "demo" && <ConditionChecks checks={report.conditionChecks} />}
+            {report.mode !== "interview" && <ConditionChecks checks={report.conditionChecks} mode={report.mode} />}
             <TimeUsageCard report={report} durationSec={timing.durationSec} timeLimits={timing.timeLimits} />
           </>
         )}
@@ -522,7 +526,7 @@ function ReportTabs({
         {current === "speech" && (
           <>
             <SpeechMetricsCard transcript={report.transcript} mode={report.mode} durationSec={timing.durationSec} />
-            <TranscriptCard transcript={report.transcript} />
+            <TranscriptCard transcript={report.transcript} citations={citations} />
           </>
         )}
         {current === "checklist" && report.mode === "interview" && <SelfChecklist checklist={report.checklist} />}

@@ -1,6 +1,7 @@
 import type { EvalMode, RubricScores } from "@/lib/schema/report";
 import { DEMO_RUBRIC } from "@/lib/rubrics/demo";
 import { INTERVIEW_RUBRIC } from "@/lib/rubrics/interview";
+import { SHARE_RUBRIC } from "@/lib/rubrics/share";
 import { SCORE_MAX, type Rubric, type RubricArea } from "@/lib/rubrics/types";
 
 export * from "@/lib/rubrics/types";
@@ -8,6 +9,7 @@ export * from "@/lib/rubrics/types";
 const RUBRICS: Record<EvalMode, Rubric> = {
   demo: DEMO_RUBRIC,
   interview: INTERVIEW_RUBRIC,
+  share: SHARE_RUBRIC,
 };
 
 export function getRubric(mode: EvalMode): Rubric {

@@ -40,6 +40,8 @@ interface Run {
   shown: string;
   /** 녹화 중에 띄울 즉답형 문항 (없으면 빈 문자열) */
   instant: string;
+  /** 꼬리 질문 연습: 앞 문항 요약(참고용, 읽어 주지 않음). 구상 없이 녹화가 시작되면 즉답형이 바로 나옴 */
+  context: string;
   attachments: { url: string; name: string; kind: "image" | "pdf" }[];
   times: ExamTimes;
   autoStop: boolean;
@@ -170,12 +172,17 @@ export function ExamRunner() {
         title = problem.title;
         setLastPickId(problem.id);
       }
-      const split = setup.mode === "interview" ? splitInstant(text) : { prepared: text.trim(), instant: "" };
+      let split = setup.mode !== "demo" ? splitInstant(text) : { prepared: text.trim(), instant: "" };
+      // 구상 없이 바로 답하는 수업나눔(즉답형): 문항 전체가 즉답형 — 녹화가 시작되면 바로 나옴
+      if (setup.mode === "share" && setup.times.planMin <= 0 && !split.instant) split = { prepared: "", instant: text.trim() };
+      // 꼬리 질문 연습('(앞 문항: …)' 한 줄 + 즉답형)은 앞 문항을 구상형이 아닌 참고로 보여 줌
+      const context = /^\(앞 문항:\s*([\s\S]*)\)$/.exec(split.prepared.trim())?.[1]?.trim() ?? "";
+      if (context) split.prepared = "";
       urlsRef.current.forEach((u) => URL.revokeObjectURL(u));
       const attachments = files.map((f) => ({ url: URL.createObjectURL(f), name: f.name, kind: attachmentKind(f) ?? ("image" as const) }));
       urlsRef.current = attachments.map((a) => a.url);
       saveExamPrefs(setup.mode, setup.times.planMin, setup.autoStop, setup.readAloud);
-      const readAloud = setup.mode === "interview" && setup.readAloud && Boolean(split.instant);
+      const readAloud = setup.mode !== "demo" && setup.readAloud && Boolean(split.instant);
       if (readAloud) void loadVoices(); // 음성 목록을 미리 불러 둠
 
       try {
@@ -196,6 +203,7 @@ export function ExamRunner() {
         title,
         shown: split.prepared,
         instant: split.instant,
+        context: split.instant ? context : "",
         attachments,
         times: setup.times,
         autoStop: setup.autoStop,
@@ -212,7 +220,14 @@ export function ExamRunner() {
       setMemo("");
       setRevealedAtSec(null);
       setResult(null);
-      setPhase("planning");
+      useSessionStore.getState().setTailDrill(null); // 시작에 성공하면 꼬리 질문 연습 요청은 끝 (다시 하기는 평소 화면으로)
+      if (setup.times.planMin > 0) setPhase("planning");
+      else {
+        // 구상 시간 0분(꼬리 질문 연습): 바로 카메라를 켜고 5초 뒤 녹화
+        planUsedRef.current = 0;
+        beep(audioRef.current, 880, 160, 2);
+        void openCamera();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -397,7 +412,9 @@ export function ExamRunner() {
     }
     else if (phase === "recording" && run) {
       const sec = (t - recStartedAt) / 1000;
-      if (run.mode === "interview" && run.instant && run.times.preparedMin && sec >= run.times.preparedMin * 60) reveal();
+      // 구상형 답변 시간이 끝나면 즉답형 제시. 꼬리 질문 연습은 구상형이 없어 녹화가 시작되자마자 제시
+      const revealAfter = run.times.preparedMin ? run.times.preparedMin * 60 : run.context || run.mode === "share" ? 0 : null;
+      if (run.mode !== "demo" && run.instant && revealAfter !== null && sec >= revealAfter) reveal();
       if (sec >= MAX_VIDEO_SECONDS || (run.autoStop && run.limitSec && sec >= run.limitSec)) stopRecording();
     }
   });
@@ -406,6 +423,17 @@ export function ExamRunner() {
     const id = setInterval(() => onTick(), 250);
     return () => clearInterval(id);
   }, [phase]);
+
+  // 지난 연습의 결과 화면이 남아 있을 때 리포트에서 새 꼬리 질문 연습을 누르면, 결과 화면 대신 새 준비 화면으로
+  const tailId = useSessionStore((s) => s.tailDrill?.id ?? null);
+  const [seenTailId, setSeenTailId] = useState<number | null>(null);
+  if (tailId !== null && tailId !== seenTailId) {
+    setSeenTailId(tailId);
+    if (phase === "done") {
+      setPhase("setup");
+      setError(null);
+    }
+  }
 
   if (!mounted) return <p className="text-sm text-slate-500">불러오는 중…</p>;
 
@@ -538,20 +566,22 @@ export function ExamRunner() {
                 </div>
               </>
             )}
-            {run.mode === "interview" && phase === "recording" && (
+            {run.mode !== "demo" && phase === "recording" && (
               <p className="mt-2 text-xs text-slate-500">
                 {revealed
                   ? `즉답형 ${clock(elapsed - (revealedAtSec ?? 0), { up: true })} 경과${run.times.instantMin ? ` / ${clock(run.times.instantMin * 60)}` : ""}`
                   : preparedSec
                     ? `구상형 답변 남은 시간 ${clock(preparedSec - elapsed)}`
-                    : "구상형 답변 중"}
+                    : run.context
+                      ? "곧 꼬리 질문이 나와요"
+                      : "구상형 답변 중"}
               </p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
               {phase === "recording" && (
                 <Button label="녹화 종료" variant="primary" icon={<Square className="size-3.5 fill-current" aria-hidden />} onClick={stopRecording} />
               )}
-              {phase === "recording" && run.mode === "interview" && run.instant && !revealed && (
+              {phase === "recording" && run.mode !== "demo" && run.instant && !revealed && (
                 <Button label="구상형 끝 — 즉답형 보기" icon={<Bell className="size-4" aria-hidden />} onClick={reveal} />
               )}
               <Button label="그만두기" variant="ghost" icon={<X className="size-4" aria-hidden />} onClick={quit} />
@@ -576,18 +606,21 @@ export function ExamRunner() {
                     </span>
                   )}
                 </div>
+                {run.context && <p className="mt-2 text-xs text-slate-600">앞 문항 · {run.context}</p>}
                 <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed text-slate-900">{run.instant}</p>
                 {speechNote && <p className="mt-2 text-xs text-amber-800">{speechNote}</p>}
               </section>
             )}
           </div>
 
-          <details className="rounded-2xl border border-slate-200 bg-white p-4" open={run.mode === "interview" && !revealed}>
+          {!run.context && (
+          <details className="rounded-2xl border border-slate-200 bg-white p-4" open={run.mode !== "demo" && !revealed}>
             <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-slate-700">
               <FileText className="size-4 text-indigo-600" aria-hidden /> {run.mode === "demo" ? "수업 조건" : "구상형 문항"}
             </summary>
             <p className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{run.shown || "(문제 글 없음)"}</p>
           </details>
+          )}
           {memo.trim() && (
             <details className="rounded-2xl border border-slate-200 bg-white p-4" open>
               <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-slate-700">
@@ -613,7 +646,7 @@ function ProblemView({ run }: { run: Run }) {
       ) : (
         <p className="text-sm text-slate-500">문제 글이 없어요. 아래 문제지를 보세요.</p>
       )}
-      {run.mode === "interview" && run.instant && (
+      {run.mode !== "demo" && run.instant && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">즉답형 문항은 녹화 중에 화면에 나와요.</p>
       )}
       {run.attachments.length > 0 && (

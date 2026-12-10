@@ -79,7 +79,7 @@ export function AnalysisInputForm() {
         <Card>
           <CardHeader
             step={2}
-            title={mode === "demo" ? "수업 조건 입력" : "면접 문항 입력"}
+            title={mode === "demo" ? "수업 조건 입력" : mode === "share" ? "수업나눔 문항 입력" : "면접 문항 입력"}
             description="기출문제나 연습 문항을 적거나 문제지 사진·PDF를 첨부하고, 시간 조건을 넣으세요."
           />
           <div className="space-y-5 p-5">

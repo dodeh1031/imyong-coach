@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { MessagesSquare, Presentation } from "lucide-react";
+import { Handshake, MessagesSquare, Presentation } from "lucide-react";
 import { SelectableCard } from "@astryxdesign/core/SelectableCard";
 import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import { MODE_META } from "@/lib/constants";
@@ -9,7 +9,7 @@ import { getRubric } from "@/lib/rubrics";
 import { EVAL_MODES, type EvalMode } from "@/lib/schema/report";
 import { useSessionStore } from "@/lib/store";
 
-const ICONS = { interview: MessagesSquare, demo: Presentation } as const;
+const ICONS = { interview: MessagesSquare, demo: Presentation, share: Handshake } as const;
 
 export function ModeToggle() {
   const mode = useSessionStore((s) => s.mode);
@@ -21,7 +21,7 @@ export function ModeToggle() {
       isLabelHidden
       value={mode}
       onChange={(m: string) => setMode(m as EvalMode)}
-      controlClassName="grid! gap-2 sm:grid-cols-2 sm:gap-3"
+      controlClassName="grid! gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3"
     >
       {EVAL_MODES.map((m) => {
         const meta = MODE_META[m];

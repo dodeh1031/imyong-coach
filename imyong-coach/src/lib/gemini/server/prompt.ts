@@ -18,7 +18,7 @@ import { judgeUsage, koreanDuration, type TimeLimits } from "@/lib/timeLimits";
  * 지시문 버전 — 지시문·응답 형식을 고치면 올리세요. 리포트 meta와 기록에 남아 평가셋(evals/)·기록에서 버전별로 비교합니다.
  * 형식: 날짜.순번
  */
-export const PROMPT_VERSION = "2026-12-09.1";
+export const PROMPT_VERSION = "2026-12-10.1";
 
 /**
  * 채점표(rubrics/*.ts) → Gemini 지시문.
@@ -33,6 +33,13 @@ function rubricText(rubric: Rubric): string {
     })
     .join("\n");
 }
+
+const MODE_LABEL_FOR_PROMPT: Record<EvalMode, string> = {
+  demo: "수업실연",
+  interview: "심층면접 (구상형·즉답형)",
+  share: "수업나눔·수업설계역량 (경기도 2차, 수업에 대한 구술)",
+};
+const MODE_LABEL_SHORT: Record<EvalMode, string> = { demo: "수업실연", interview: "심층면접", share: "수업나눔" };
 
 const SCALE_TEXT = SCORE_SCALE.map((s) => `${s.score}점 ${s.label}: ${s.description}`).join(" / ");
 
@@ -140,6 +147,34 @@ ${checklist}
 7) (지난 피드백과 비교하는 경우) followUp → 8) summary: [일관성 점검]의 형식대로 씁니다.`;
 }
 
+function shareInstructions(): string {
+  return `
+[수업나눔·수업설계역량 작성 순서]
+경기도 2차 시험의 수업 관련 구술을 연습한 영상입니다. 수험생은 수업(가상의 수업 또는 직전에 실연한 수업)에 대해 주어진 문항(수업나눔 즉답형 여러 문항, 또는 수업설계역량 구상형 1문항)에 말로 답합니다. 학생 반응은 수험생이 말로 가정한 것으로 보고, 실제로 관찰한 것처럼 쓰지 않습니다. 공식 평가 요소·채점기준은 공개되어 있지 않으므로, 채점표(연습용 점검표)에 적힌 기준으로만 평가하고 '실제 채점기준'인 것처럼 쓰지 않습니다.
+1) transcript: [평가 원칙] 11대로 씁니다.
+2) segments: 주요 장면 6~12개를 시간순으로 고르고 문항마다 1개 이상 담습니다. 잘한 점(strength)이 약 1/3이 되도록 균형 있게 씁니다.
+   · stage: '수업나눔 1', '수업나눔 2'처럼 문항 (문항이 하나면 '수업설계역량') · area와 criterion: 관련 영역 id와 '영역id.세부기준id'(예: design.reflection)
+   · quote: 실제로 한 말 그대로 인용 (말이 없는 장면이면 빈 문자열)
+   · observation / why: 무엇을 어떻게 말했는지(말하지 않았는지)와, 학습지도 능력·의사소통 능력 관점에서 왜 중요한지
+   · suggestion / example: 다음 연습에서 할 행동과, 시험장에서 그대로 말할 수 있는 문장 예시(경어, 짧고 쉬운 문장)
+3) conditionChecks: 문제지(텍스트·첨부한 사진·PDF)에 제시된 문항이 요구한 요소(예: '원인', '지원 방안', '평가 방법', '협력 방안')를 문항별로 빠짐없이 추출해 충족(met)/부분 충족(partial)/미충족(missed)으로 판정합니다. condition에는 '(수업나눔 1) …'처럼 문항 번호와 요구를 적습니다. 문제지가 없으면 답변에서 드러나는 문항을 추정하고 근거에 그 사실을 밝힙니다.
+4) scores: 채점표의 세부 기준마다 [평가 원칙] 2·3에 따라 1~5점과 근거를 씁니다.
+   · 설계·성찰(design): 학습목표–활동–평가가 이어지는지, 선택의 이유를 학생 특성·교육과정·특수교육 원리로 대는지, 잘된 점과 아쉬운 점을 구체적 장면으로 짚고 고칠 방안을 말하는지 봅니다. 수업 장면을 보여 주는 영상이 아니라 수업에 대해 말하는 영상이므로, 말하지 않은 수업 내용을 추측하지 않습니다.
+   · 학생 이해·개별 지원(learner): 문제지에 제시된 학생 특성을 근거로 쓰는지, 학생마다 목표·자료·반응 방식·촉진 수준을 달리하는 구체적 방법을 말하는지 봅니다. 학생 특성이 제시되지 않았으면 일반적인 지원 방법의 구체성으로 판단하고 근거에 밝힙니다.
+   · 평가·일반화·협력(connect): 문항에서 묻지 않은 요소가 빠졌다고 감점하지 말고, 문항이 묻지 않았는데도 말했으면 그 구체성을 인정합니다. 문항이 묻고 빠졌으면 [평가 원칙] 3대로 감점합니다.
+   · 두괄식·간결성(delivery.structure): 문항마다 첫 문장(시작 알림 '1번 답변드리겠습니다' 다음 문장)에 결론(핵심 주장·방안)이 있는지 봅니다. '~가 중요하다고 생각합니다'로 시작하는 상투적 도입은 감점 근거입니다.
+   · 시간 배분(delivery.timing): [시간 조건]이 있으면 그것을 기준으로, 문항 수로 나눈 문항별 적정 시간에 견줘 답변 분량이 한쪽으로 쏠렸는지, 마지막 문항이 서둘러 끝났는지, 제한 시간을 넘겼는지 평가합니다. 제한 시간을 넘기면 critical 구간 피드백을 남기고 timing을 2점 이하로 줍니다. 시간 조건이 없으면 문항 사이 분량 균형만 봅니다.
+   · 태도·말하기(delivery.attitude): 시선·자세·목소리 크기·속도·군말을 봅니다.
+5) alternatives: 어느 문항에나 쓸 수 있는 만능틀 답변(예: "~가 중요하다고 생각합니다", "최선을 다하겠습니다", "항상 소통하겠습니다", "학생 중심으로 하겠습니다")을 실제 발화에서 3~6개 찾습니다. 각 제안은 다음처럼 씁니다.
+   · context: 어느 문항의 어느 부분(도입·방안·마무리 등)에서 나왔는지
+   · original / problem: 실제 표현과 만능틀로 판단한 이유
+   · alternative: 두괄식 모범 답변 2~4문장 (핵심 주장 → 근거 → 구체적 실천)
+   · variants: '핵심 한 문장', '근거·사례', '실천 방안' 세 부분으로 나눈 문장 (label에 각 이름)
+   · ifStuck: 평가위원이 꼬리 질문을 하면 이어 말할 한두 문장
+   · why: 대체 답변이 더 나은 이유
+6) (지난 피드백과 비교하는 경우) followUp → 7) summary: [일관성 점검]의 형식대로 씁니다.`;
+}
+
 const FOLLOW_UP_RULES = `
 [지난 피드백 반영 확인]
 - followUp.items: [지난 연습 피드백]의 항목마다 하나씩, 주어진 순서대로 판정합니다. improved=분명히 고쳐짐, partly=일부만 고쳐짐, not_yet=여전히 같은 문제, not_observed=이번 영상에 그 장면·상황이 없어 판단할 수 없음.
@@ -149,13 +184,13 @@ const FOLLOW_UP_RULES = `
 
 export function buildSystemInstruction(mode: EvalMode, options: { followUp?: boolean } = {}): string {
   const rubric = getRubric(mode);
-  return `당신은 한국 초등 특수교사 임용시험 2차(심층면접·수업실연) 평가위원이자 특수교육 수업 컨설턴트입니다.
+  return `당신은 한국 초등 특수교사 임용시험 2차(심층면접·수업실연·수업나눔) 평가위원이자 특수교육 수업 컨설턴트입니다.
 수험생의 연습 영상을 보고 아래 채점표에 따라 엄정하고 구체적으로 평가해, 수험생이 다음 연습에서 바로 개선할 수 있게 돕습니다.
 ${COMMON_RULES}
 
 [채점표: ${rubric.title}] (scores의 키는 아래 영역 id → 세부 기준 id, 각 1~5점)
 ${rubricText(rubric)}
-${mode === "demo" ? demoInstructions() : interviewInstructions()}${options.followUp ? `\n${FOLLOW_UP_RULES}` : ""}
+${mode === "demo" ? demoInstructions() : mode === "share" ? shareInstructions() : interviewInstructions()}${options.followUp ? `\n${FOLLOW_UP_RULES}` : ""}
 ${CONSISTENCY_RULES}`;
 }
 
@@ -175,10 +210,10 @@ export function buildUserPrompt(input: {
   const attachedCount = images + pdfs;
   const attached = [images ? `사진·캡처 ${images}장` : null, pdfs ? `PDF ${pdfs}개` : null].filter(Boolean).join(", ");
   const lines = [
-    `평가 모드: ${input.mode === "demo" ? "수업실연" : "심층면접 (구상형·즉답형)"}`,
+    `평가 모드: ${MODE_LABEL_FOR_PROMPT[input.mode]}`,
     input.durationSec ? `영상 길이: ${formatSeconds(input.durationSec)} (타임스탬프는 이 범위 안에서)` : null,
     "",
-    input.mode === "demo" ? "[문제지: 수업 조건·학습목표]" : "[문제지: 면접 문항]",
+    input.mode === "demo" ? "[문제지: 수업 조건·학습목표]" : input.mode === "share" ? "[문제지: 수업나눔·수업설계역량 문항]" : "[문제지: 면접 문항]",
     input.promptText.trim() ||
       (attached ? `(첨부한 문제지 ${attached}를 모두 읽고 판단하세요)` : "(제공되지 않음 — 영상 내용만으로 판단하세요)"),
     attached && input.promptText.trim() ? `(첨부한 문제지 ${attached}도 모두 함께 참고하세요)` : null,
@@ -228,7 +263,7 @@ function timeConditionLines(mode: EvalMode, t: TimeLimits | null, durationSec: n
     const limit = t.lessonMin * 60;
     lines.push(`- 수업실연 제한 시간: ${koreanDuration(limit)}`);
     if (durationSec) lines.push(`- 실제 영상 길이: ${video} → ${judgeUsage(durationSec, limit).label}`);
-  } else if (mode === "interview" && (t?.preparedMin || t?.instantMin)) {
+  } else if ((mode === "interview" || mode === "share") && (t?.preparedMin || t?.instantMin)) {
     if (t.preparedMin) lines.push(`- 구상형 답변 시간: ${koreanDuration(t.preparedMin * 60)} (구상형 문항 전체 합계)`);
     if (t.instantMin) lines.push(`- 즉답형 답변 시간: ${koreanDuration(t.instantMin * 60)} (즉답형 문항 전체 합계)`);
     if (video) lines.push(`- 실제 영상 길이: ${video}`);
@@ -244,7 +279,7 @@ function timeConditionLines(mode: EvalMode, t: TimeLimits | null, durationSec: n
 
 /** 1단계 인식: Gemini가 영상에서 '보고 들은 것'만 기록 (평가하지 않음) */
 export function buildPerceptionInstruction(mode: EvalMode): string {
-  return `당신은 한국 초등 특수교사 임용시험 2차(${mode === "demo" ? "수업실연" : "심층면접"}) 연습 영상의 기록자입니다.
+  return `당신은 한국 초등 특수교사 임용시험 2차(${MODE_LABEL_SHORT[mode]}) 연습 영상의 기록자입니다.
 평가하지 말고, 다른 평가자가 영상을 보지 않고도 채점할 수 있도록 보고 들은 것을 정확히 기록합니다.
 1. transcript: 수험생이 한 말을 처음부터 끝까지 시간순으로 빠짐없이 받아 적습니다. 한 항목은 한두 문장(약 5~20초), 3초 이상 끊기면 새 항목. 군말(음, 어, 그…)·반복·말 끊김도 들리는 그대로, 다듬거나 요약하지 않습니다. 가상 학생에게 하는 말도 그대로, 알아들을 수 없으면 (불명확).
 2. observations: 비언어 행동을 시간순으로 기록합니다 — 자세(서기·앉기·기울기), 시선(평가위원·칠판·자료·가상 학생 쪽), 표정, 제스처·손동작, 자료·매체 제시, 판서(쓴 내용 요약), 교실 안 이동, 말 속도·목소리 크기의 눈에 띄는 변화. 같은 행동이 이어지면 한 항목으로 묶고, 각 항목은 관찰 사실만 한 문장으로 씁니다(좋다·나쁘다 판단 금지).

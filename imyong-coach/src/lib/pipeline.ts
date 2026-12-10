@@ -28,7 +28,7 @@ import {
 let controller: AbortController | null = null;
 
 /** 리포트 작성 진행률 추정용 (응답 JSON의 대략적인 길이 = 기본 분량 + 발화 기록 분량(영상 1초당 약 8자)) */
-const BASE_CHARS = { demo: 9000, interview: 13000 } as const;
+const BASE_CHARS = { demo: 9000, interview: 13000, share: 8000 } as const;
 const expectedChars = (mode: keyof typeof BASE_CHARS, durationSec: number | null) =>
   BASE_CHARS[mode] + Math.round((durationSec ?? 300) * 8);
 /** 업로드 파일 만료가 이보다 가까우면 새로 올림 */

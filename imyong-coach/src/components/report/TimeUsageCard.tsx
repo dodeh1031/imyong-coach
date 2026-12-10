@@ -26,6 +26,12 @@ export function TimeUsageCard({
       <div className="space-y-5 p-5">
         {report.mode === "demo" ? (
           <DemoTiming durationSec={durationSec} limitMin={timeLimits?.lessonMin ?? null} />
+        ) : report.mode === "share" ? (
+          <DemoTiming
+            durationSec={durationSec}
+            limitMin={(timeLimits?.preparedMin ?? 0) + (timeLimits?.instantMin ?? 0) || null}
+            label="답변 시간"
+          />
         ) : (
           <InterviewTiming questions={report.questions} durationSec={durationSec} limits={timeLimits} />
         )}
@@ -40,19 +46,19 @@ export function TimeUsageCard({
   );
 }
 
-function DemoTiming({ durationSec, limitMin }: { durationSec: number | null; limitMin: number | null }) {
+function DemoTiming({ durationSec, limitMin, label = "실연 시간" }: { durationSec: number | null; limitMin: number | null; label?: string }) {
   if (durationSec === null) return <p className="text-sm text-slate-500">영상 길이를 알 수 없어 시간을 비교할 수 없어요.</p>;
   if (!limitMin) {
     return (
       <>
         <p className="text-sm">
-          실연 시간 <b className="tabular-nums">{formatSeconds(durationSec)}</b>
+          {label} <b className="tabular-nums">{formatSeconds(durationSec)}</b>
         </p>
         <NoLimitHint />
       </>
     );
   }
-  return <UsageRow label="실연 시간" usedSec={durationSec} limitSec={limitMin * 60} />;
+  return <UsageRow label={label} usedSec={durationSec} limitSec={limitMin * 60} />;
 }
 
 const qDuration = (q: QuestionEval) => Math.max(0, parseTimestamp(q.end) - parseTimestamp(q.start));
