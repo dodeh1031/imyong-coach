@@ -239,13 +239,13 @@ test/               node:test 단위 테스트(Playwright 없이 몇 초)
 | 웹판 | Vercel Hobby, `NEXT_PUBLIC_APP_MODE=web` 빌드. 로그인은 **OpenRouter PKCE를 브라우저에서**, 키는 IndexedDB(추출 불가 WebCrypto 키로 암호화), AI 요청은 브라우저 → OpenRouter/Gemini 등으로 바로. 서버 DB·운영자 키 없음, CSP로 연결 대상 제한, PWA | 소유자 비용 0, 키가 사용자 기기 밖으로 안 나감 | [OpenRouter OAuth](https://openrouter.ai/docs/guides/overview/auth/oauth) |
 | 웹판에서 빠지는 것 | ChatGPT 구독 로그인·내 PC 모델·휴대폰 QR(모두 PC 앱 전용이라 화면에 'PC 앱에서' 표시) | 루프백 로그인·로컬 서버가 필요 | — |
 | Vercel 요금제 | Hobby(무료)는 **비상업 용도만** 허용. 유료화·광고를 붙이면 Pro로 옮겨야 함 | 약관 | [Vercel Hobby](https://vercel.com/docs/plans/hobby) |
-| 배포 주체 | 코디네이터 계정의 Vercel 프로젝트(`imyong-coach`, 루트 `imyong-coach/`). Git 자동 배포 연결은 실패해서 수동 배포 | 이 작업자는 배포하지 않음 | — |
+| 배포 주체 | 사용자 Vercel 프로젝트(`imyong-coach`, 루트 `imyong-coach/`, 주소 `imyong-coach-rose.vercel.app`)는 **GitHub 저장소에 연결**돼 `main` 병합 시 운영이 자동 배포되고 PR마다 미리보기가 생김(2026-12-10 확인: PR 미리보기 배포·병합 뒤 운영 배포가 자동으로 시작되고 사용자가 새 화면을 확인함). 예전 코디네이터 계정의 프로젝트(`imyong-coach-ten`)는 Git 연결이 실패해 수동 배포였고 이 저장소의 자동 배포와는 별개 | 이 작업자는 Vercel에 접속할 수 없어 배포 결과는 GitHub의 Vercel 상태·봇 댓글과 사용자 확인으로만 앎. Node는 프로젝트 설정 22.x(Settings → Build and Deployment) | — |
 
 ### 남은 일 (v1.2 이후)
 1. ~~발화 기록 하이라이트(근거 인용 → 영상 시각 이동), 기록 화면에 '가장 약한 영역' 추이~~ → v1.3에서 완료(10절)
 2. ~~남은 고르기 컨트롤(평가 모드·분석 모델·채점 엔진)과 실전·기록 화면 안쪽 버튼을 Astryx로 (e2e 선택자 함께 정리)~~ → v1.2.0에서 완료(9절)
 3. 브라우저 Whisper(transformers.js)로 무료 전사 → 내 PC 모델만으로도 분석
-4. 서명·자동 업데이트(비용이 생기면), Vercel Git 자동 배포 연결
+4. 서명·자동 업데이트(비용이 생기면). ~~Vercel Git 자동 배포 연결~~ → 새 Vercel 프로젝트에서 연결돼 동작함(10절 '배포 주체')
 
 ## 9. v1.2.0 결정 (2026-12-10, Astryx 마무리 + 설치본 실행 점검)
 
