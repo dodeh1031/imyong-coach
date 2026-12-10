@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { Archive, Play, Shuffle } from "lucide-react";
+import { Archive, CornerDownRight, Play, Shuffle } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { SelectableCard } from "@astryxdesign/core/SelectableCard";
 import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
@@ -12,7 +12,7 @@ import { PLAN_PRESETS, initialTimes, loadExamPrefs, recordLimitSec, type ExamTim
 import { useProblemsStore } from "@/lib/problems/store";
 import type { Problem } from "@/lib/problems/types";
 import type { EvalMode } from "@/lib/schema/report";
-import { takePreferInput } from "@/lib/sample";
+import { TAIL_MIN_PER_QUESTION } from "@/lib/sample";
 import { useSessionStore } from "@/lib/store";
 import { koreanDuration, limitsForMode } from "@/lib/timeLimits";
 
@@ -92,8 +92,18 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
   const status = useProblemsStore((s) => s.status);
   const [prefs] = useState(loadExamPrefs);
   const [mode, setMode] = useState<EvalMode>(sessionMode);
-  const [pick, setPick] = useState<string>(() => (takePreferInput() ? INPUT : RANDOM));
+  const tail = useSessionStore((s) => s.tailDrill);
+  const [pick, setPick] = useState<string>(RANDOM);
   const [times, setTimes] = useState<ExamTimes>(() => initialTimes(sessionMode, null, prefs.planMin[sessionMode] ?? null));
+  // 리포트의 꼬리 질문에서 들어왔으면(새 요청마다): 입력한 문제를 고른 채로, 구상 시간 없이 · 질문 수×2분.
+  // 실전 모드 화면은 다른 메뉴에 다녀와도 그대로 남아 있으므로, 처음 열 때만이 아니라 새 요청을 알아보고 따라감
+  const [seenTail, setSeenTail] = useState<number | null>(null);
+  if (tail && tail.id !== seenTail) {
+    setSeenTail(tail.id);
+    setMode("interview");
+    setPick(INPUT);
+    setTimes({ planMin: 0, lessonMin: null, preparedMin: null, instantMin: tail.count * TAIL_MIN_PER_QUESTION });
+  }
   const [autoStop, setAutoStop] = useState(prefs.autoStop);
   const [readAloud, setReadAloud] = useState(prefs.readAloud);
   const selectId = useId();
@@ -108,7 +118,13 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
   const canStart = (value === RANDOM && list.length > 0) || (value === INPUT && inputOk) || list.some((p) => p.id === value);
   const limit = recordLimitSec(mode, times);
 
+  /** 꼬리 질문 연습(구상 0분)에서 벗어날 때 구상 시간을 평소 값으로 되돌림 */
+  function usualPlanMin(m: EvalMode, planMin: number) {
+    return planMin > 0 ? planMin : (prefs.planMin[m] ?? initialTimes(m, null, null).planMin);
+  }
+
   function changeMode(m: EvalMode) {
+    useSessionStore.getState().setTailDrill(null);
     setMode(m);
     setPick(RANDOM);
     setTimes(initialTimes(m, null, prefs.planMin[m] ?? null));
@@ -118,12 +134,13 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
     setPick(v);
     const p: Problem | undefined = list.find((x) => x.id === v);
     const limits = p ? p.timeLimits : v === INPUT ? limitsForMode(useSessionStore.getState().timeLimits, mode) : null;
-    setTimes((t) => ({ ...initialTimes(mode, limits, null), planMin: t.planMin }));
+    useSessionStore.getState().setTailDrill(null);
+    setTimes((t) => ({ ...initialTimes(mode, limits, null), planMin: usualPlanMin(mode, t.planMin) }));
   }
 
   function start() {
     const choice: ExamChoice = value === RANDOM ? { kind: "random" } : value === INPUT ? { kind: "input" } : { kind: "problem", id: value };
-    onStart({ mode, choice, times, autoStop, readAloud });
+    onStart({ mode, choice, times: tail ? { ...times, planMin: 0 } : times, autoStop, readAloud });
   }
 
   return (
@@ -179,6 +196,24 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
         )}
       </div>
 
+      {tail ? (
+        <div className="space-y-3">
+          <p className="flex items-start gap-2 rounded-lg bg-indigo-50 px-3 py-2.5 text-sm leading-relaxed text-indigo-950">
+            <CornerDownRight className="mt-0.5 size-4 shrink-0 text-indigo-600" aria-hidden />
+            <span>
+              <b>꼬리 질문 연습</b> — 구상 시간 없이 시작해요. 5초 뒤 녹화가 시작되고{" "}
+              {tail.count > 1 ? `꼬리 질문 ${tail.count}개가 한꺼번에 나와요(순서대로 답하세요).` : "꼬리 질문이 바로 나와요."}
+            </span>
+          </p>
+          <NumberField
+            label="꼬리 질문 답변 시간"
+            value={times.instantMin}
+            onChange={(v) => setTimes((t) => ({ ...t, instantMin: v }))}
+            max={30}
+            hint={`질문 ${tail.count}개 전체 시간 · 기본은 질문당 ${TAIL_MIN_PER_QUESTION}분`}
+          />
+        </div>
+      ) : (
       <div className="grid gap-4 sm:grid-cols-2">
         <NumberField
           label="구상 시간"
@@ -203,8 +238,9 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
           </div>
         )}
       </div>
+      )}
 
-      {mode === "interview" && (
+      {mode === "interview" && !tail && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
           문항 글에서 <b>&lsquo;즉답형&rsquo;이 들어간 줄부터</b>는 구상 시간에 보여 주지 않고, 녹화 중 구상형 답변 시간이 끝나면(또는 &lsquo;즉답형
           보기&rsquo;를 누르면) 화면에 띄워요.
@@ -237,8 +273,9 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
       </label>
 
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
-        시작하면 카메라·마이크 권한을 먼저 확인해요. 구상하는 동안에는 카메라가 꺼져 있고, 구상 시간이 끝나면 5초 뒤 자동으로 녹화가 시작돼요.
-        학생이나 다른 사람이 화면에 나오지 않게 해 주세요.
+        시작하면 카메라·마이크 권한을 먼저 확인해요.{" "}
+        {tail ? "구상 시간이 없어서 5초 뒤 바로 녹화가 시작돼요." : "구상하는 동안에는 카메라가 꺼져 있고, 구상 시간이 끝나면 5초 뒤 자동으로 녹화가 시작돼요."} 학생이나
+        다른 사람이 화면에 나오지 않게 해 주세요.
       </div>
 
       {error && (

@@ -125,6 +125,12 @@ const IDLE_PIPELINE: PipelineState = {
   finishedAt: null,
 };
 
+/** 리포트의 꼬리 질문 → 실전 모드 연습 요청. id는 새 요청을 알아보는 번호(실전 모드 화면이 유지돼도 새 요청을 따라가게) */
+export interface TailDrill {
+  id: number;
+  count: number;
+}
+
 interface SessionState {
   mode: EvalMode;
   promptText: string;
@@ -168,6 +174,8 @@ interface SessionState {
 
   setMode: (mode: EvalMode) => void;
   setPromptText: (text: string) => void;
+  tailDrill: TailDrill | null;
+  setTailDrill: (v: TailDrill | null) => void;
   addPromptFiles: (files: { file: File; kind: AttachmentKind }[]) => void;
   /** 첨부를 통째로 바꿈 (보관함 문제 불러오기) */
   setPromptFiles: (files: { file: File; kind: AttachmentKind }[]) => void;
@@ -231,6 +239,8 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   setActiveProblem: (activeProblem) => set({ activeProblem }),
   setPractice: (practice) => set({ practice }),
   setPromptText: (promptText) => set({ promptText }),
+  tailDrill: null,
+  setTailDrill: (tailDrill) => set({ tailDrill }),
   setModelChoice: (modelChoice) => set({ modelChoice }),
   setStabilize: (stabilize) => set({ stabilize }),
   setEngine: (engine) => set({ engine }),

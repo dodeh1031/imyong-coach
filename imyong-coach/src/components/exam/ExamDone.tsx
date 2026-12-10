@@ -51,7 +51,7 @@ export function ExamDone({ result, onAgain }: { result: ExamResult; onAgain: () 
 
   const rows: [string, string][] = [
     ["문제", `${MODE_META[result.mode].label} · ${result.title}`],
-    ["구상", `${clock(result.planUsedSec, { up: true })} 사용 / ${result.planMin}분`],
+    ...(result.planMin > 0 ? ([["구상", `${clock(result.planUsedSec, { up: true })} 사용 / ${result.planMin}분`]] as [string, string][]) : []),
     ["녹화", `${clock(result.durationSec, { up: true })}${result.limitSec ? ` / 제한 ${clock(result.limitSec)}` : ""}${usage ? ` · ${usage.label}` : ""}`],
   ];
   if (result.mode === "interview" && result.hasInstant) {
