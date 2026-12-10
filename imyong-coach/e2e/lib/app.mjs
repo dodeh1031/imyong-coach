@@ -55,9 +55,15 @@ export async function importHistory(page, file) {
 /** 입력 화면 1단계의 '고급 설정' 펼치기 (이미 펼쳐져 있으면 그대로) */
 export async function openAdvanced(page) {
   const button = page.locator('button[aria-controls="advanced-settings"] >> visible=true');
+  const panel = page.locator("#advanced-settings >> visible=true");
   await button.waitFor();
-  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
-  await page.locator("#advanced-settings >> visible=true").waitFor();
+  // 새로고침 직후에는 화면이 살아나기 전이라 '접힘'으로 보이다가, 기억해 둔 펼침 상태가 반영되는 순간 열립니다.
+  // 그 틈에 누르면 열려 있던 것을 도로 접으므로, 펼쳐질 때까지 상태를 다시 보고 누릅니다(컴퓨터가 바쁠수록 틈이 넓어짐).
+  for (let i = 0; i < 6; i++) {
+    if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+    if (await panel.waitFor({ timeout: 2500 }).then(() => true, () => false)) return;
+  }
+  await panel.waitFor();
 }
 
 /** 고르기 카드(Astryx SelectableCard) 누르기 — 라디오는 카드 안에 숨어 있어서 그 카드를 누름. name: 문자열(포함) 또는 정규식 */

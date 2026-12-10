@@ -54,6 +54,9 @@ function stop(headerPx) {
 export default async function run(t) {
   // 낮은 창: 긴 화면이 스크롤되어야 '머리글에 가려지는지'를 확인할 수 있음
   const { page, errors, visible } = await t.open({ viewport: { width: 1280, height: 520 } });
+  // 파일 선택 창 가로채기는 처음 듣기 시작할 때 켜지는 데 시간이 걸립니다. 키를 누르는 바로 그 순간에 켜면
+  // 키가 먼저 처리돼 창이 가로채기 없이 열렸다 사라지므로(컴퓨터가 바쁠 때), 시작할 때 미리 켜 둡니다.
+  page.on("filechooser", () => {});
   const settle = async () => {
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(400);

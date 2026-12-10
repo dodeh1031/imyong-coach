@@ -24,7 +24,8 @@ if not exist "package.json" goto :not_extracted
 
 where node >nul 2>nul
 if errorlevel 1 goto :no_node
-node -e "process.exit(Number(process.versions.node.split('.')[0]) < 20 ? 1 : 0)"
+rem Node.js 22.13 이상만 통과 (Node 20은 지원이 끝났고, AI 연결·점검 도구가 22 이상을 요구)
+node -e "var v=process.versions.node.split('.').map(Number);process.exit(v[0]>22||(v[0]===22&&v[1]>=13)?0:1)"
 if errorlevel 1 goto :old_node
 
 rem ── 이미 켜져 있으면 브라우저만 열기
@@ -151,7 +152,8 @@ pause
 exit /b 1
 
 :old_node
-echo  [!] 설치된 Node.js 버전이 낮아요. nodejs.org에서 LTS 버전을 새로 설치한 뒤 다시 실행하세요.
+echo  [!] 설치된 Node.js 버전이 낮아요. 22.13 이상이 필요해요(24 LTS 권장).
+echo      열리는 nodejs.org 페이지에서 LTS 버전을 내려받아 설치한 뒤 이 파일을 다시 실행하세요.
 start "" "https://nodejs.org/ko/download"
 pause
 exit /b 1

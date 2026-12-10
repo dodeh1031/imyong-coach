@@ -8,7 +8,7 @@ import { dataDir } from "@/lib/server/paths";
 /**
  * hosted 모드 전용 SQLite (Node 내장 node:sqlite — 새 네이티브 의존성 없음).
  * 사용자·세션(better-auth 표)과 AI 사용량(usage)을 담습니다. 분석 기록은 여전히 각 브라우저에 있습니다.
- * local 모드에서는 열지 않습니다(Node 20 사용자·시작하기.bat 흐름 보호).
+ * local 모드에서는 열지 않습니다(필요 없는 SQLite 파일·실험 경고를 만들지 않으려고).
  * ponytail: 단일 서버 전제. 여러 대로 늘리면 Postgres(better-auth Kysely 어댑터)로 바꾸고 이 파일의 SQL만 옮기면 됨.
  */
 
