@@ -59,16 +59,17 @@ export function pickPriorities(report: AnalysisReport, max = MAX_ITEMS): Priorit
       .filter((s) => s.sentiment === "critical")
       .map((s) => ({ label: "반드시 보완", source: withTime("구간 피드백", s.start), text: `${s.title} — ${s.suggestion}`, at: s.start })),
   );
-  if (report.mode === "demo") {
+  if (report.mode === "demo" || report.mode === "share") {
     const flowLabels = new Map(DEMO_FLOW_CHECKLIST.flatMap((g) => g.items.map((i) => [i.id, `${g.label} · ${i.label}`] as const)));
     bucket(3, [
       ...report.conditionChecks
         .filter((c) => c.status !== "met")
         .map((c) => {
-          const label = c.status === "missed" ? "수업 조건 미충족" : "수업 조건 부분 충족";
+          const noun = report.mode === "share" ? "문항 요구" : "수업 조건";
+          const label = c.status === "missed" ? `${noun} 미충족` : `${noun} 부분 충족`;
           return { label, source: label, text: `${c.condition} — ${c.evidence}`, at: c.at };
         }),
-      ...Object.entries(report.flowChecklist ?? {})
+      ...Object.entries(report.mode === "demo" ? (report.flowChecklist ?? {}) : {})
         .filter(([, r]) => r.status === "missing")
         .map(([id, r]) => ({
           label: "수업 흐름에서 빠짐",

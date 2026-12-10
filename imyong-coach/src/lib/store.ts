@@ -220,7 +220,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   serverConfig: null,
   compareWith: null,
   compareTouched: false,
-  requests: { demo: "", interview: "" },
+  requests: { demo: "", interview: "", share: "" },
   requestsLoaded: false,
   activeProblem: null,
   practice: null,

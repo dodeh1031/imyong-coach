@@ -16,7 +16,7 @@ export function loadRequests(): Record<EvalMode, string> {
       return "";
     }
   };
-  return { demo: read("demo"), interview: read("interview") };
+  return { demo: read("demo"), interview: read("interview"), share: read("share") };
 }
 
 export function saveRequest(mode: EvalMode, text: string) {
@@ -43,5 +43,12 @@ export const REQUEST_CHIPS: Record<EvalMode, string[]> = {
     "잘한 점도 충분히 짚어 줘.",
     "답변의 논리 구조(두괄식·근거)를 특히 자세히 봐 줘.",
     "말버릇과 군말을 특히 자세히 봐 줘.",
+  ],
+  share: [
+    "예시 답변은 30초 안에 말할 수 있게 짧게 써 줘.",
+    "시험장 평가위원처럼 더 엄격하게 채점해 줘.",
+    "잘한 점도 충분히 짚어 줘.",
+    "학생 특성에 맞춘 개별 지원을 특히 자세히 봐 줘.",
+    "두괄식 구조와 시간 배분을 특히 자세히 봐 줘.",
   ],
 };

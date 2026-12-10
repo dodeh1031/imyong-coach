@@ -34,6 +34,7 @@ export async function runPromptContract() {
   const { getRubric } = await importApp("src/lib/rubrics/index.ts");
   const interview = buildSystemInstruction("interview");
   const demo = buildSystemInstruction("demo");
+  const share = buildSystemInstruction("share");
   const schemaKeys = (mode) => JSON.stringify(buildResponseSchema(getRubric(mode)).toJSONSchema());
   const checks = [
     ["지시문 버전 형식", /^\d{4}-\d{2}-\d{2}\.\d+$/.test(PROMPT_VERSION)],

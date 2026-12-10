@@ -41,22 +41,48 @@ export function TimeLimitInput() {
         />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <button
-              type="button"
-              aria-pressed={t.preparedMin === 4 && t.instantMin === 5}
-              onClick={() => setTimeLimits({ preparedMin: 4, instantMin: 5 })}
-              className={clsx(
-                "rounded-full px-2.5 py-2 font-medium ring-1 sm:py-1 transition-colors",
-                t.preparedMin === 4 && t.instantMin === 5
-                  ? "bg-indigo-600 text-white ring-indigo-600"
-                  : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
-              )}
-            >
-              평가원 10분형 (구상형 1문항 4분 · 즉답형 2문항 각 2분 30초)
-            </button>
-            <span className="text-slate-500">지역마다 달라요 (예: 경기 15분)</span>
-          </div>
+          {mode === "share" ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {[
+                { label: "수업설계역량 (구상형 1문항 · 5분)", prepared: 5, instant: null },
+                { label: "수업나눔 (즉답형 · 10분)", prepared: null, instant: 10 },
+              ].map((p) => {
+                const on = t.preparedMin === p.prepared && t.instantMin === p.instant;
+                return (
+                  <button
+                    key={p.label}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setTimeLimits({ preparedMin: p.prepared, instantMin: p.instant })}
+                    className={clsx(
+                      "rounded-full px-2.5 py-2 font-medium ring-1 sm:py-1 transition-colors",
+                      on ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
+                    )}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+              <span className="text-slate-500">경기도 공고 기준 (2026학년도~ 수업설계역량 · 2024학년도 수업나눔)</span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                aria-pressed={t.preparedMin === 4 && t.instantMin === 5}
+                onClick={() => setTimeLimits({ preparedMin: 4, instantMin: 5 })}
+                className={clsx(
+                  "rounded-full px-2.5 py-2 font-medium ring-1 sm:py-1 transition-colors",
+                  t.preparedMin === 4 && t.instantMin === 5
+                    ? "bg-indigo-600 text-white ring-indigo-600"
+                    : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
+                )}
+              >
+                평가원 10분형 (구상형 1문항 4분 · 즉답형 2문항 각 2분 30초)
+              </button>
+              <span className="text-slate-500">지역마다 달라요 (예: 경기 15분)</span>
+            </div>
+          )}
           <MinuteField
             label="구상형 답변 시간"
             hint="구상형 문항 전체 합계"

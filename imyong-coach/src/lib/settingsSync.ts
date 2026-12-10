@@ -9,7 +9,7 @@ import { useSessionStore } from "@/lib/store";
  * 컴퓨터끼리 맞추는 설정: AI 요청 사항, 모범 피드백 예시(사용 여부 포함) — 모드별.
  * 폴더 동기화(imyong-settings.json)와 전체 백업 파일로 옮기며, 항목마다 더 최근에 고친 쪽을 남깁니다.
  */
-const MODES: EvalMode[] = ["demo", "interview"];
+const MODES: EvalMode[] = ["demo", "interview", "share"];
 export const SETTINGS_FILE_NAME = "imyong-settings.json";
 
 export interface SyncedSettings {
@@ -24,8 +24,12 @@ const exemplarEntry = z.object({
   updatedAt: z.string().nullable().catch(null),
 });
 const empty = (): SyncedSettings => ({
-  requests: { demo: { text: "", updatedAt: null }, interview: { text: "", updatedAt: null } },
-  exemplars: { demo: { items: [], on: true, updatedAt: null }, interview: { items: [], on: true, updatedAt: null } },
+  requests: { demo: { text: "", updatedAt: null }, interview: { text: "", updatedAt: null }, share: { text: "", updatedAt: null } },
+  exemplars: {
+    demo: { items: [], on: true, updatedAt: null },
+    interview: { items: [], on: true, updatedAt: null },
+    share: { items: [], on: true, updatedAt: null },
+  },
 });
 
 /** 파일에서 읽은 값을 검사 (모르는 항목은 빈 값으로) */

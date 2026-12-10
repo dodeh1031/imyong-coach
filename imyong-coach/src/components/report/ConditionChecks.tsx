@@ -2,19 +2,21 @@ import { ListChecks } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { TimestampButton } from "@/components/report/TimestampButton";
 import { CONDITION_STATUS_META } from "@/lib/constants";
-import type { ConditionCheck } from "@/lib/schema/report";
+import type { ConditionCheck, EvalMode } from "@/lib/schema/report";
 
-export function ConditionChecks({ checks }: { checks: ConditionCheck[] }) {
+export function ConditionChecks({ checks, mode = "demo" }: { checks: ConditionCheck[]; mode?: EvalMode }) {
   const met = checks.filter((c) => c.status === "met").length;
+  // 수업나눔(경기)은 '수업 조건'이 아니라 문항이 요구한 요소
+  const noun = mode === "share" ? "문항 요구" : "수업 조건";
   return (
     <Card>
       <CardHeader
         icon={ListChecks}
-        title="수업 조건 반영"
+        title={`${noun} 반영`}
         description={
           checks.length > 0
-            ? `제시된 조건 ${checks.length}개 중 ${met}개 충족`
-            : "입력한 수업 조건이 없어 조건별 점검을 하지 않았습니다."
+            ? `제시된 ${mode === "share" ? "요구" : "조건"} ${checks.length}개 중 ${met}개 충족`
+            : `입력한 ${noun}이 없어 항목별 점검을 하지 않았습니다.`
         }
       />
       {checks.length > 0 && (

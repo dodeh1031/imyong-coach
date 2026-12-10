@@ -38,7 +38,7 @@ const FLOW: { title: string; body: React.ReactNode }[] = [
     title: "문제 준비",
     body: (
       <>
-        <Link href="/" className="font-medium text-indigo-700 hover:underline">새 분석</Link>에서 모드(수업실연·심층면접)를 고르고,{" "}
+        <Link href="/" className="font-medium text-indigo-700 hover:underline">새 분석</Link>에서 모드(수업실연·심층면접·수업나눔)를 고르고,{" "}
         <b>문제 보관함</b>에서 문제를 불러오세요. 처음 푸는 문제라면 문제 글을 적거나 문제지 사진·PDF를 넣고{" "}
         <b>이 문제 보관하기</b>를 눌러 두면 다음부터 한 번에 불러올 수 있어요. 시간 조건도 함께 넣어요.
       </>

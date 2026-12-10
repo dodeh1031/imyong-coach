@@ -17,7 +17,7 @@ import {
  * - 응답 검증 : buildResponseSchema(rubric).parse(json) 후 mode를 붙여 AnalysisReport로 사용
  */
 
-export const EVAL_MODES = ["interview", "demo"] as const;
+export const EVAL_MODES = ["interview", "demo", "share"] as const;
 export const evalModeSchema = z.enum(EVAL_MODES);
 export type EvalMode = z.infer<typeof evalModeSchema>;
 
@@ -284,6 +284,16 @@ export const demoReportSchema = z.object({
   flowChecklist: z.record(z.string(), flowCheckResultSchema).optional(),
 });
 
+/**
+ * 경기도 수업나눔·수업설계역량: 수업실연과 같은 '구간 피드백 + 채점 + 대체 발문' 형태.
+ * conditionChecks = 문항이 요구한 요소를 말했는지. 수업 흐름 점검(도입–전개–정리)은 없음.
+ */
+export const shareReportSchema = z.object({
+  mode: z.literal("share"),
+  ...reportBase,
+  conditionChecks: z.array(conditionCheckSchema),
+});
+
 export const interviewReportSchema = z.object({
   mode: z.literal("interview"),
   ...reportBase,
@@ -293,7 +303,8 @@ export const interviewReportSchema = z.object({
 
 export type DemoReport = z.infer<typeof demoReportSchema>;
 export type InterviewReport = z.infer<typeof interviewReportSchema>;
-export type AnalysisReport = DemoReport | InterviewReport;
+export type ShareReport = z.infer<typeof shareReportSchema>;
+export type AnalysisReport = DemoReport | InterviewReport | ShareReport;
 
 /* ───────────── Gemini 응답 스키마 (모드별, 고정 키) ───────────── */
 
@@ -327,6 +338,18 @@ export function buildResponseSchema(rubric: Rubric, followUpIds: string[] = []) 
 
   const segments = z.array(makeSegmentSchema(z.enum(areaIds), "required")).describe("시간순 구간별 피드백");
   const alternatives = z.array(alternativeResponseSchema).describe("만능틀 탈피 대체 제안");
+
+  if (rubric.mode === "share") {
+    return z.object({
+      transcript,
+      segments,
+      conditionChecks: z.array(conditionCheckSchema).describe("문항이 요구한 요소별 반영 여부"),
+      scores,
+      alternatives,
+      ...followUp,
+      summary,
+    });
+  }
 
   if (rubric.mode === "demo") {
     return z.object({

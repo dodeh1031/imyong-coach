@@ -4,7 +4,13 @@ import { create } from "zustand";
  * 컴퓨터끼리 맞추는 설정(AI 요청 사항·모범 피드백 예시)의 '마지막으로 고친 시각'.
  * 합칠 때 항목마다 더 최근에 고친 쪽을 남깁니다. 다른 모듈이 서로를 불러오지 않도록 따로 둠.
  */
-export type SettingKey = "requests.demo" | "requests.interview" | "exemplars.demo" | "exemplars.interview";
+export type SettingKey =
+  | "requests.demo"
+  | "requests.interview"
+  | "requests.share"
+  | "exemplars.demo"
+  | "exemplars.interview"
+  | "exemplars.share";
 
 const META_KEY = "imyong-coach:settings-updated";
 

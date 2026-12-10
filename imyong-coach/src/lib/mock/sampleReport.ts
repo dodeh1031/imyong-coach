@@ -1,3 +1,4 @@
+import { SAMPLE_SHARE } from "@/lib/mock/sampleShare";
 import type { AnalysisReport, DemoReport, EvalMode, InterviewReport, TranscriptChunk } from "@/lib/schema/report";
 
 /**
@@ -540,4 +541,5 @@ const SAMPLE_INTERVIEW: InterviewReport = {
 export const SAMPLE_REPORTS: Record<EvalMode, AnalysisReport> = {
   demo: SAMPLE_DEMO,
   interview: SAMPLE_INTERVIEW,
+  share: SAMPLE_SHARE,
 };

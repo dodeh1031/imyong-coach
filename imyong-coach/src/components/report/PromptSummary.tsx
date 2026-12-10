@@ -35,7 +35,7 @@ export function PromptSummary({
     <details className="group rounded-2xl border border-slate-200 bg-white shadow-sm" open={!empty}>
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium">
         <FileText className="size-4 text-indigo-600" aria-hidden />
-        {mode === "demo" ? "입력한 수업 조건" : "입력한 면접 문항"}
+        {mode === "demo" ? "입력한 수업 조건" : mode === "share" ? "입력한 수업나눔 문항" : "입력한 면접 문항"}
         <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs font-normal text-slate-600">
           {MODE_META[mode].label}
         </span>

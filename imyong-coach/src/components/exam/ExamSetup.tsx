@@ -123,6 +123,16 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
     return planMin > 0 ? planMin : (prefs.planMin[m] ?? initialTimes(m, null, null).planMin);
   }
 
+  /** 경기 수업나눔: 구상 없이 즉답형으로 답하는 형식(2024학년도) / 구상형 1문항 수업설계역량(2026학년도~) */
+  const shareTalk = mode === "share" && !tail && times.planMin === 0;
+  function setShareForm(form: "talk" | "design") {
+    setTimes(
+      form === "talk"
+        ? { planMin: 0, lessonMin: null, preparedMin: null, instantMin: 10 }
+        : { ...initialTimes("share", null, prefs.planMin.share ?? null) },
+    );
+  }
+
   function changeMode(m: EvalMode) {
     useSessionStore.getState().setTailDrill(null);
     setMode(m);
@@ -135,7 +145,15 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
     const p: Problem | undefined = list.find((x) => x.id === v);
     const limits = p ? p.timeLimits : v === INPUT ? limitsForMode(useSessionStore.getState().timeLimits, mode) : null;
     useSessionStore.getState().setTailDrill(null);
-    setTimes((t) => ({ ...initialTimes(mode, limits, null), planMin: usualPlanMin(mode, t.planMin) }));
+    setTimes((t) => {
+      // 수업나눔(구상 없이 즉답형)을 고른 채로 문제만 바꾸면 그 형식을 유지 (문제에 시간 조건이 있으면 그 값을 따름)
+      const keepTalk = mode === "share" && t.planMin === 0 && !tail && !(limits?.preparedMin || limits?.instantMin);
+      return {
+        ...initialTimes(mode, limits, null),
+        planMin: tail ? usualPlanMin(mode, t.planMin) : t.planMin,
+        ...(keepTalk ? { preparedMin: t.preparedMin, instantMin: t.instantMin } : {}),
+      };
+    });
   }
 
   function start() {
@@ -146,12 +164,30 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
   return (
     <div className="space-y-5">
       <SelectableCardGroup label="시험 유형" value={mode} onChange={(m: string) => changeMode(m as EvalMode)} controlClassName="flex! flex-wrap gap-2">
-        {(["demo", "interview"] as const).map((m) => (
+        {(["demo", "interview", "share"] as const).map((m) => (
           <SelectableCard key={m} value={m} label={MODE_META[m].label} padding={2}>
             <span className="block px-2 text-sm font-semibold">{MODE_META[m].label}</span>
           </SelectableCard>
         ))}
       </SelectableCardGroup>
+
+      {mode === "share" && !tail && (
+        <div className="space-y-1.5">
+          <ToggleButtonGroup
+            label="수업나눔 형식"
+            value={shareTalk ? "talk" : "design"}
+            onChange={(v) => v && setShareForm(v as "talk" | "design")}
+            className="rounded-lg bg-slate-100 p-0.5"
+          >
+            <ToggleButton value="design" label="수업설계역량 (구상형 1문항)" />
+            <ToggleButton value="talk" label="수업나눔 (즉답형)" />
+          </ToggleButtonGroup>
+          <p className="text-xs leading-relaxed text-slate-500">
+            경기도 공고 기준: 2026학년도부터는 수업설계역량(구상형 1문항, 답변 5분), 2024학년도에는 수업실연 뒤 수업나눔(즉답형 3문항, 10분 이내)이었어요. 공식 채점기준은 공개되지
+            않아 연습용 점검표로 평가해요.
+          </p>
+        </div>
+      )}
 
       <div className="space-y-1.5">
         <label htmlFor={selectId} className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
@@ -213,6 +249,23 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
             hint={`질문 ${tail.count}개 전체 시간 · 기본은 질문당 ${TAIL_MIN_PER_QUESTION}분`}
           />
         </div>
+      ) : shareTalk ? (
+        <div className="space-y-3">
+          <p className="flex items-start gap-2 rounded-lg bg-indigo-50 px-3 py-2.5 text-sm leading-relaxed text-indigo-950">
+            <CornerDownRight className="mt-0.5 size-4 shrink-0 text-indigo-600" aria-hidden />
+            <span>
+              <b>수업나눔(즉답형)</b> — 구상 시간 없이 시작해요. 5초 뒤 녹화가 시작되고 문항이 바로 나와요. 문항이 여러 개면 한꺼번에 나오니 순서대로 답하세요.
+            </span>
+          </p>
+          <NumberField
+            label="수업나눔 답변 시간"
+            value={times.instantMin}
+            onChange={(v) => setTimes((t) => ({ ...t, instantMin: v }))}
+            presets={[5, 10]}
+            max={30}
+            hint="문항 전체 시간 · 경기 2024학년도 공고: 즉답형 수업나눔 1인당 10분 이내"
+          />
+        </div>
       ) : (
       <div className="grid gap-4 sm:grid-cols-2">
         <NumberField
@@ -240,14 +293,14 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
       </div>
       )}
 
-      {mode === "interview" && !tail && (
+      {mode !== "demo" && !tail && !shareTalk && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
           문항 글에서 <b>&lsquo;즉답형&rsquo;이 들어간 줄부터</b>는 구상 시간에 보여 주지 않고, 녹화 중 구상형 답변 시간이 끝나면(또는 &lsquo;즉답형
           보기&rsquo;를 누르면) 화면에 띄워요.
         </p>
       )}
 
-      {mode === "interview" && (
+      {mode !== "demo" && (
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} className="mt-0.5 size-4 accent-indigo-600" />
           <span>

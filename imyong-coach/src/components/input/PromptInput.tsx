@@ -83,7 +83,7 @@ export function PromptInput() {
     >
       <div>
         <label htmlFor="prompt-text" className="mb-1.5 block text-sm font-medium text-slate-700">
-          {mode === "demo" ? "수업 조건 · 학습목표" : "면접 문항"}
+          {mode === "demo" ? "수업 조건 · 학습목표" : mode === "share" ? "수업나눔 · 수업설계역량 문항" : "면접 문항"}
         </label>
         <textarea
           id="prompt-text"

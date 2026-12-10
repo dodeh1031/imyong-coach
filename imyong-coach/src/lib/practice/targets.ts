@@ -1,3 +1,4 @@
+import { MODE_META } from "@/lib/constants";
 import type { PracticeTarget } from "@/lib/practice/types";
 import type { Rubric } from "@/lib/rubrics";
 import type { Alternative, EvalMode, SegmentFeedback } from "@/lib/schema/report";
@@ -34,7 +35,7 @@ export function alternativeTarget(alt: Alternative, mode: EvalMode): PracticeTar
   return {
     key: `alt:${alt.at}:${alt.original.slice(0, 16)}`,
     kind: "alternative",
-    label: mode === "demo" ? `대체 발문 ${alt.at}` : `대체 답변 ${alt.at}`,
+    label: `${MODE_META[mode].alternativeLabel} ${alt.at}`,
     at: alt.at,
     stage: alt.context || undefined,
     original: alt.original,

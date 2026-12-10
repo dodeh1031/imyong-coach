@@ -54,7 +54,7 @@ export function ExamDone({ result, onAgain }: { result: ExamResult; onAgain: () 
     ...(result.planMin > 0 ? ([["구상", `${clock(result.planUsedSec, { up: true })} 사용 / ${result.planMin}분`]] as [string, string][]) : []),
     ["녹화", `${clock(result.durationSec, { up: true })}${result.limitSec ? ` / 제한 ${clock(result.limitSec)}` : ""}${usage ? ` · ${usage.label}` : ""}`],
   ];
-  if (result.mode === "interview" && result.hasInstant) {
+  if (result.mode !== "demo" && result.hasInstant) {
     rows.push(["즉답형", result.revealedAtSec !== null ? `녹화 ${clock(result.revealedAtSec, { up: true })}에 제시` : "제시하기 전에 끝남"]);
   }
 
