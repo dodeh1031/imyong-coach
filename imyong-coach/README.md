@@ -227,6 +227,42 @@ Electron으로 이 서버를 앱 안에 넣은 설치 파일(Windows .exe · mac
 
 같은 이메일로 다른 제공자에 로그인하면, 제공자가 이메일을 확인해 준 경우에만 같은 계정으로 이어집니다(계정 탈취 방지). 분석 기록은 hosted에서도 각자의 브라우저에 저장되므로 공용 컴퓨터에서는 백업 후 로그아웃하도록 로그인 화면에 안내합니다.
 
+## 웹판 배포 (Vercel)
+
+웹판은 PC 앱·hosted와 **같은 코드**를 `NEXT_PUBLIC_APP_MODE=web`으로 빌드한 것입니다(운영 주소: [imyong-coach-ten.vercel.app](https://imyong-coach-ten.vercel.app)). 서버 DB·운영자 키가 없고, 키와 기록은 사용자 브라우저에만 저장되며 AI 요청은 브라우저에서 AI 회사로 바로 갑니다(연결 대상은 `next.config.ts`의 CSP로 OpenRouter·Gemini·OpenAI·Anthropic·xAI만 허용). 손글씨 옮겨 적기도 웹판에서는 브라우저가 Gemini 키로 사진을 직접 읽습니다.
+
+**먼저 알아 둘 것**
+- 앱은 저장소의 `imyong-coach/` 폴더 안에 있으므로 Vercel 프로젝트의 **Root Directory를 `imyong-coach`**로 둡니다.
+- 빌드 설정은 `imyong-coach/vercel.json`에 있습니다: Next.js · 설치 `npm ci` · 빌드 `NEXT_PUBLIC_APP_MODE=web next build`. 대시보드에 따로 적은 빌드 명령이 있어도 이 파일이 우선합니다.
+- Node.js 버전은 **22**로 맞춥니다(Project Settings → General → Node.js Version). CI도 22로 돌립니다.
+- **환경변수는 넣지 않습니다.** 웹판은 사용자가 자기 키를 브라우저에 넣는 구조라 서버에 키가 필요 없고, 운영자 키(`GEMINI_API_KEY` 등)나 `APP_MODE`를 넣으면 비용·보안 문제가 생길 수 있습니다.
+- Vercel Hobby(무료)는 **비상업 용도만** 허용합니다. 유료화·광고를 붙이면 Pro로 옮겨야 합니다([약관](https://vercel.com/docs/plans/hobby)).
+
+### 방법 1. GitHub 연결 (main에 병합할 때마다 자동 배포)
+1. Vercel 대시보드 → **Add New → Project** → 이 저장소를 Import합니다(저장소가 안 보이면 GitHub의 Vercel 앱에 이 저장소 접근을 허용).
+2. **Root Directory** `imyong-coach` · Framework **Next.js** · Production Branch **`main`**으로 두고 Deploy.
+3. 이후 `main`에 병합되면 자동으로 운영에 배포되고, PR마다 미리보기 주소가 생깁니다.
+
+현재 운영 프로젝트는 Git 연결이 한 번 실패해(원인 미확인) 방법 2로 수동 배포합니다([`docs/PLAN.md`](../docs/PLAN.md) 10절).
+
+### 방법 2. 내 컴퓨터에서 직접 배포 (Vercel CLI)
+```bash
+git checkout main && git pull   # 배포할 최신 main
+npm i -g vercel
+vercel login
+vercel link                     # 처음 한 번: 기존 프로젝트(imyong-coach)를 고름
+vercel --prod                   # 운영 배포
+```
+프로젝트의 Root Directory가 `imyong-coach`이면 **저장소 맨 위 폴더**(그 안에 `imyong-coach/`가 있는 곳)에서 실행합니다. 앱 폴더 안에서 실행하면 `imyong-coach/imyong-coach`를 찾다가 실패합니다.
+
+### 주의
+- 대시보드의 **Redeploy는 같은 소스를 다시 빌드할 뿐**이라 새 변경이 들어가지 않습니다. Git 연결 프로젝트라면 Deployments에서 최신 항목의 커밋이 원하는 커밋인지 확인하세요.
+- 웹판은 서비스 워커(`public/sw.js`)가 화면을 인터넷 우선으로 가져오고, 끊겼을 때만 기억해 둔 화면을 보여 줍니다. 인터넷이 되는데도 휴대폰·홈 화면 앱에서 이전 화면이 보이면 새로고침하거나 앱을 다시 여세요.
+
+### 배포 전·후 확인
+- **전**: PR을 올리면 CI가 웹판 빌드와 휴대폰 크기(390px) 점검(`e2e/web-smoke.mjs`: 가짜 OpenRouter 로그인 → 분석)까지 돌립니다. 직접 돌리려면 `node e2e/web-smoke.mjs`(웹판을 `.next-web`에 빌드, `docs/screenshots/web-*.png`를 새로 만듭니다). 웹판의 지도안 손글씨 옮겨 적기는 이 점검에 들어 있지 않습니다.
+- **후**: 사이트의 `/lesson-plan`에 글칸 위 '손글씨로 썼나요?' 칸이 보이는지, 'AI 연결'에서 키를 넣고 샘플로 한 번 돌려 보는지 확인합니다. 손글씨 옮겨 적기는 **Gemini 키**가 있어야 합니다(OpenRouter 로그인만으로는 안 됨).
+
 ## 교수·학습과정안 쓰기 (인천, `/lesson-plan`)
 
 인천 2차 시험에는 영상이 없는 필기 시험 **교수·학습과정안 작성**(1문항 · 60분 · 10점)이 있어서, 영상 분석과 따로 만든 화면입니다(머리글 '지도안').
