@@ -17,7 +17,7 @@ export function AppHeader() {
           {/* 휴대폰에서는 글자가 잘려 '임'만 보이므로 로고만 (이름은 화면 읽기용으로 남김) */}
           <span className="sr-only truncate font-semibold tracking-tight sm:not-sr-only">임용 2차 AI 코치</span>
           <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 sm:inline">
-            심층면접 · 수업실연
+            심층면접 · 수업실연 · 수업나눔
           </span>
         </Link>
         <nav className="flex shrink-0 items-center gap-1 text-sm">
@@ -29,6 +29,7 @@ export function AppHeader() {
               <Timer className="size-4 sm:hidden" aria-hidden />
               <span className="sr-only sm:not-sr-only">실전 모드</span>
             </NavLink>
+            <NavLink href="/lesson-plan">지도안</NavLink>
             <NavLink href="/report">리포트</NavLink>
             <NavLink href="/history">기록</NavLink>
           </span>

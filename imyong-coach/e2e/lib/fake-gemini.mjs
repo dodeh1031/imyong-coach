@@ -51,6 +51,7 @@ const error = (res, code, status, message) => json(res, code, { error: { code, m
 
 export async function startFakeGemini(port) {
   const samples = await loadSamples();
+  const { SAMPLE_LESSON_PLAN_RESULT } = await importApp("src/lib/mock/sampleLessonPlan.ts");
   let mode = "ok";
   let rejectedOnce = false;
   let fileGets = 0;
@@ -134,6 +135,16 @@ export async function startFakeGemini(port) {
         return json(res, 200, {
           candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(perception) }] }, finishReason: "STOP", index: 0 }],
           usageMetadata: { promptTokenCount: 30000, candidatesTokenCount: 2000, totalTokenCount: 32000 },
+          modelVersion: g[1],
+        });
+      }
+      // 인천 교수·학습과정안 쓰기 연습: 글만 읽고 점검표 피드백 (빈 글이면 오류 확인용으로 모드를 따로 둠)
+      if (system.includes("교수·학습과정안 작성' 코치")) {
+        generateLog.push({ model: g[1], mode, kind: "lessonPlan", payload, userText });
+        if (mode === "bad-key") return error(res, 400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.");
+        return json(res, 200, {
+          candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(SAMPLE_LESSON_PLAN_RESULT) }] }, finishReason: "STOP", index: 0 }],
+          usageMetadata: { promptTokenCount: 4000, candidatesTokenCount: 1200, totalTokenCount: 5200 },
           modelVersion: g[1],
         });
       }

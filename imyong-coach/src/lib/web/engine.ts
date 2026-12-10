@@ -17,6 +17,9 @@ import { PROMPT_VERSION, buildPerceptionInstruction, buildSystemInstruction, bui
 import { toGeminiJsonSchema } from "@/lib/gemini/server/schema";
 import { withRetry } from "@/lib/gemini/server/util";
 import { MODEL_OPTIONS } from "@/lib/models";
+import { buildLessonPlanSystem, buildLessonPlanUser, lessonPlanJudgeAddendum } from "@/lib/lessonPlan/prompt";
+import { toLessonPlanResult } from "@/lib/lessonPlan/normalize";
+import { lessonPlanResultSchema, type LessonPlanMeta, type LessonPlanPayload, type LessonPlanResult } from "@/lib/lessonPlan/types";
 import { buildPracticeSystem, buildPracticeUser } from "@/lib/practice/prompt";
 import { practiceResultSchema, type PracticeMeta, type PracticePayload, type PracticeResult } from "@/lib/practice/types";
 import { getRubric } from "@/lib/rubrics";
@@ -320,6 +323,47 @@ export async function webPractice(payload: PracticePayload, opts: { signal: Abor
     const parsed = practiceResultSchema.safeParse({ ...r, score: typeof r.score === "number" ? Math.max(1, Math.min(5, Math.round(r.score))) : null });
     if (!parsed.success) throw new GeminiError("BAD_RESPONSE", "AI 응답 형식이 맞지 않아요. 다시 시도해 주세요.");
     return { result: parsed.data, meta: { model: used, mock: false, elapsedMs: Date.now() - started, usage } };
+  } catch (err) {
+    throw asClientError(err, model);
+  }
+}
+
+/* ── 인천 교수·학습과정안 연습 확인 (글만 보냄) ── */
+
+export async function webLessonPlan(payload: LessonPlanPayload, opts: { signal: AbortSignal; onStatus: (message: string) => void }): Promise<{ result: LessonPlanResult; meta: LessonPlanMeta }> {
+  const keys = await loadWebKeys();
+  const model = payload.model && MODEL_OPTIONS.some((m) => m.id === payload.model) ? payload.model : DEFAULT_MODEL;
+  const started = Date.now();
+  try {
+    const system = buildLessonPlanSystem();
+    const user = buildLessonPlanUser(payload);
+    const schema = toGeminiJsonSchema(lessonPlanResultSchema);
+    const engine = payload.engine ?? "gemini";
+    let raw: unknown;
+    let usage: TokenUsage | null = null;
+    let used = model;
+    opts.onStatus("AI가 과정안을 읽는 중… (30초~1분)");
+    if (engine !== "gemini") {
+      const target = await webJudge(engine, keys);
+      used = target.model;
+      const res = await target.judge({ system: `${system}\n${lessonPlanJudgeAddendum(JSON.stringify(schema))}`, text: user, attachments: [], signal: opts.signal });
+      raw = parseModelJson(res.text);
+      usage = res.usage;
+    } else {
+      if (!keys.gemini) throw new GeminiError("NO_API_KEY", "AI가 연결되지 않았어요. 'AI 연결'에서 연결해 주세요.");
+      const ai = new GoogleGenAI({ apiKey: keys.gemini });
+      const res = await ai.models.generateContent({
+        model,
+        contents: [createUserContent([{ text: user }])],
+        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema, maxOutputTokens: 16384, abortSignal: opts.signal },
+      });
+      raw = parseModelJson(res.text ?? "");
+      const u = res.usageMetadata;
+      usage = u ? { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null } : null;
+    }
+    const result = toLessonPlanResult(raw);
+    if (!result) throw new GeminiError("BAD_RESPONSE", "AI 응답 형식이 맞지 않아요. 다시 시도해 주세요.");
+    return { result, meta: { model: used, mock: false, elapsedMs: Date.now() - started, usage } };
   } catch (err) {
     throw asClientError(err, model);
   }

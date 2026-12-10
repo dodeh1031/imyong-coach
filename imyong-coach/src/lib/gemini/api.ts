@@ -1,5 +1,6 @@
 import { IS_WEB } from "@/lib/web/mode";
 import type { CheckEvent, CheckPayload } from "@/lib/check/types";
+import type { LessonPlanEvent, LessonPlanMeta, LessonPlanPayload, LessonPlanResult } from "@/lib/lessonPlan/types";
 import type { PracticeEvent, PracticeMeta, PracticePayload, PracticeResult } from "@/lib/practice/types";
 import type {
   AnalysisMeta,
@@ -123,6 +124,31 @@ export async function practiceWithGemini(
   }
   let out: { result: PracticeResult; meta: PracticeMeta } | null = null;
   await readNdjson<PracticeEvent>(res, (e) => {
+    if (e.type === "status") opts.onStatus(e.message);
+    else if (e.type === "error") throw new GeminiClientError(e.code, e.message, e.detail);
+    else out = { result: e.result, meta: e.meta };
+  });
+  if (!out) throw new GeminiClientError("BAD_RESPONSE", "확인 결과를 받지 못했습니다. 다시 시도해 주세요.");
+  return out;
+}
+
+/** 인천 교수·학습과정안 연습: 쓴 글을 점검표로 확인 (영상 없음) */
+export async function lessonPlanWithGemini(
+  payload: LessonPlanPayload,
+  opts: { signal: AbortSignal; onStatus: (message: string) => void },
+): Promise<{ result: LessonPlanResult; meta: LessonPlanMeta }> {
+  if (IS_WEB) return (await import("@/lib/web/engine")).webLessonPlan(payload, opts);
+  const res = await fetch("/api/lesson-plan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: opts.signal,
+  });
+  if (!res.ok && !res.headers.get("content-type")?.includes("ndjson")) {
+    throw new GeminiClientError("UNKNOWN", `로컬 서버 오류 (HTTP ${res.status}). 프로그램 검은 창(터미널)에 나온 오류를 확인하세요.`, `HTTP ${res.status}`);
+  }
+  let out: { result: LessonPlanResult; meta: LessonPlanMeta } | null = null;
+  await readNdjson<LessonPlanEvent>(res, (e) => {
     if (e.type === "status") opts.onStatus(e.message);
     else if (e.type === "error") throw new GeminiClientError(e.code, e.message, e.detail);
     else out = { result: e.result, meta: e.meta };
