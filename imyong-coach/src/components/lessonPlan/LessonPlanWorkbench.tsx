@@ -9,7 +9,7 @@ import { ENGINE_LABEL } from "@/lib/ai/types";
 import { formatSeconds } from "@/lib/format";
 import { GeminiClientError, lessonPlanWithGemini } from "@/lib/gemini/api";
 import { localNotes, overLimit } from "@/lib/lessonPlan/check";
-import { lessonPlanAverage } from "@/lib/lessonPlan/normalize";
+import { lessonPlanAverage, lessonPlanPoints } from "@/lib/lessonPlan/normalize";
 import { LESSON_PLAN_FACTS, LESSON_PLAN_SOURCE } from "@/lib/lessonPlan/rubric";
 import { addAttempt, clearDraft, loadAttempts, loadDraft, removeAttempt, saveDraft, useLessonPlanRevision } from "@/lib/lessonPlan/store";
 import { LESSON_PLAN_MAX_CHARS, LESSON_PLAN_MAX_PROMPT, type LessonPlanAttempt, type LessonPlanMeta, type LessonPlanResult } from "@/lib/lessonPlan/types";
@@ -387,10 +387,13 @@ function Workbench() {
           <ul className="divide-y divide-slate-100" aria-label="지난 연습 목록">
             {attempts.map((a) => {
               const avg = lessonPlanAverage(a.result);
+              const pts = lessonPlanPoints(a.result);
               return (
                 <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-sm">
                   <span className="font-medium text-slate-800">{fmtWhen(a.createdAt)}</span>
-                  <span className="text-slate-600">평균 {avg ?? "-"}점</span>
+                  <span className="text-slate-600">
+                    평균 {avg ?? "-"}점{pts && <span className="text-slate-500"> · 표 기준 {pts.total}/{pts.max}점{!pts.complete && "(일부)"}</span>}
+                  </span>
                   <span className="text-slate-500">{a.planText.length.toLocaleString("ko-KR")}자</span>
                   {a.spentSec != null && <span className={clsx(overLimit(a.spentSec) ? "text-rose-600" : "text-slate-500")}>{formatSeconds(a.spentSec)}{overLimit(a.spentSec) ? " (초과)" : ""}</span>}
                   <span className="ml-auto flex gap-2">

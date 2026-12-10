@@ -33,49 +33,59 @@ export type RuleStatus = (typeof RULE_STATUS)[number];
 
 const criterionIds = LESSON_PLAN_CRITERIA.map((c) => c.id) as [string, ...string[]];
 
-/** AI 응답 형식 (속성 순서 = 작성 순서) */
-export const lessonPlanResultSchema = z.object({
-  requirements: z
-    .array(
-      z.object({
-        requirement: z.string().describe("문제가 요구한 항목·조건 한 가지 (문제 글에서 그대로 옮겨 짧게)"),
-        status: z.enum(REQUIREMENT_STATUS).describe("met=충분히 반영, partial=일부만, missed=빠짐"),
-        evidence: z.string().describe("과정안에서 그 요구를 반영한 부분을 글자 그대로 인용 (빠졌으면 빈 문자열)"),
-        advice: z.string().describe("보완 방법 한 문장 (met이면 빈 문자열)"),
-      }),
-    )
-    .describe("문제가 명시한 요구 조건별 반영 여부 (문제에 요구가 없으면 빈 배열)"),
-  scores: z
-    .array(
-      z.object({
-        id: z.enum(criterionIds).describe("세부 기준 id (영역.기준)"),
-        score: z.number().int().min(1).max(5).describe("1~5점"),
-        reason: z.string().describe("점수의 근거 1~2문장 (과정안의 구체적 부분 언급)"),
-      }),
-    )
-    .describe("점검표의 모든 세부 기준 점수"),
-  rules: z
-    .array(
-      z.object({
-        rule: z.string().describe("점검한 작성 규정 (예: 개인정보 없음, 요구 가짓수, 강조 기호 없음)"),
-        status: z.enum(RULE_STATUS).describe("ok=지킴, warn=확인 필요, bad=어김"),
-        note: z.string().describe("근거 한 문장"),
-      }),
-    )
-    .describe("공고의 답안 작성 규정 점검 결과"),
-  fixes: z
-    .array(
-      z.object({
-        quote: z.string().describe("과정안에서 고칠 부분을 글자 그대로 인용"),
-        problem: z.string().describe("무엇이 문제인지 한 문장"),
-        rewrite: z.string().describe("그 부분을 이렇게 고쳐 쓰면 좋다는 예시 (학생 이름은 '학생 A'처럼)"),
-        criterion: z.enum(criterionIds).describe("관련 세부 기준 id"),
-      }),
-    )
-    .describe("우선순위대로 고쳐 쓸 곳 3~6개"),
-  strengths: z.array(z.string()).describe("잘한 점 2~3개 (과정안 인용 포함)"),
-  summary: z.string().describe("총평 3~4문장: 강점 → 시급한 보완 2가지 → 다음 연습 목표"),
-});
+/**
+ * 응답 형식 (속성 순서 = 작성 순서). 기준 id를 어떤 스키마로 받을지만 다름:
+ *  - AI 응답: 지금 점검표의 id만 (enum)
+ *  - 저장된 연습 기록: 예전 점검표로 저장된 기록도 읽혀야 하므로 아무 문자열
+ */
+function buildResultSchema(idOf: () => z.ZodType<string>) {
+  return z.object({
+    requirements: z
+      .array(
+        z.object({
+          requirement: z.string().describe("문제가 요구한 항목·조건 한 가지 (문제 글에서 그대로 옮겨 짧게)"),
+          status: z.enum(REQUIREMENT_STATUS).describe("met=충분히 반영, partial=일부만, missed=빠짐"),
+          evidence: z.string().describe("과정안에서 그 요구를 반영한 부분을 글자 그대로 인용 (빠졌으면 빈 문자열)"),
+          advice: z.string().describe("보완 방법 한 문장 (met이면 빈 문자열)"),
+        }),
+      )
+      .describe("문제가 명시한 요구 조건별 반영 여부 (문제에 요구가 없으면 빈 배열)"),
+    scores: z
+      .array(
+        z.object({
+          id: idOf().describe("세부 기준 id (영역.기준)"),
+          score: z.number().int().min(1).max(5).describe("1~5점"),
+          reason: z.string().describe("점수의 근거 1~2문장 (과정안의 구체적 부분 언급)"),
+        }),
+      )
+      .describe("점검표의 모든 세부 기준 점수"),
+    rules: z
+      .array(
+        z.object({
+          rule: z.string().describe("점검한 작성 규정 (예: 개인정보 없음, 요구 가짓수, 강조 기호 없음)"),
+          status: z.enum(RULE_STATUS).describe("ok=지킴, warn=확인 필요, bad=어김"),
+          note: z.string().describe("근거 한 문장"),
+        }),
+      )
+      .describe("공고의 답안 작성 규정 점검 결과"),
+    fixes: z
+      .array(
+        z.object({
+          quote: z.string().describe("과정안에서 고칠 부분을 글자 그대로 인용"),
+          problem: z.string().describe("무엇이 문제인지 한 문장"),
+          rewrite: z.string().describe("그 부분을 이렇게 고쳐 쓰면 좋다는 예시 (학생 이름은 '학생 A'처럼)"),
+          criterion: idOf().describe("관련 세부 기준 id"),
+        }),
+      )
+      .describe("우선순위대로 고쳐 쓸 곳 3~6개"),
+    strengths: z.array(z.string()).describe("잘한 점 2~3개 (과정안 인용 포함)"),
+    summary: z.string().describe("총평 3~4문장: 강점 → 시급한 보완 2가지 → 다음 연습 목표"),
+  });
+}
+
+export const lessonPlanResultSchema = buildResultSchema(() => z.enum(criterionIds));
+/** 저장된 연습 기록용: 기준 id를 가리지 않음 (점검표가 바뀌기 전 기록 호환) */
+export const storedLessonPlanResultSchema = buildResultSchema(() => z.string());
 export type LessonPlanResult = z.infer<typeof lessonPlanResultSchema>;
 
 export interface LessonPlanMeta {
@@ -97,7 +107,7 @@ export const lessonPlanAttemptSchema = z.object({
   promptText: z.string().max(LESSON_PLAN_MAX_PROMPT),
   planText: z.string().max(LESSON_PLAN_MAX_CHARS),
   spentSec: z.number().int().min(0).nullable(),
-  result: lessonPlanResultSchema,
+  result: storedLessonPlanResultSchema,
   model: z.string().max(100),
   mock: z.boolean(),
 });
