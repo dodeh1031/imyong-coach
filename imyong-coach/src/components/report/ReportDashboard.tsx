@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ClipboardPen, FileJson, FolderOpen, History, Info, LoaderCircle, Video, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -39,6 +39,7 @@ import type { AnalysisReport } from "@/lib/schema/report";
 import { useSessionStore, type ViewingRecord } from "@/lib/store";
 import type { SelfScore } from "@/lib/selfScore";
 import { limitsForMode, type TimeLimits } from "@/lib/timeLimits";
+import { citationsByChunk } from "@/lib/transcriptEvidence";
 
 /** 자기 채점 탭에 필요한 정보 */
 interface SelfScoreContext {
@@ -452,6 +453,8 @@ function ReportTabs({
   const selfDone = self.score?.mode === report.mode;
   const rubric = getRubric(report.mode);
   const altLabel = MODE_META[report.mode].alternativeLabel;
+  // 발화 기록에 '이 말이 평가의 근거' 표시를 달기 위한 연결 (리포트가 바뀔 때만 다시 계산)
+  const citations = useMemo(() => citationsByChunk(report), [report]);
 
   const followUpTab: TabItem<TabId>[] = report.followUp
     ? [{ id: "followUp", label: "지난 피드백", count: report.followUp.items.length }]
@@ -522,7 +525,7 @@ function ReportTabs({
         {current === "speech" && (
           <>
             <SpeechMetricsCard transcript={report.transcript} mode={report.mode} durationSec={timing.durationSec} />
-            <TranscriptCard transcript={report.transcript} />
+            <TranscriptCard transcript={report.transcript} citations={citations} />
           </>
         )}
         {current === "checklist" && report.mode === "interview" && <SelfChecklist checklist={report.checklist} />}

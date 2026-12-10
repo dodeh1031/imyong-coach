@@ -23,6 +23,7 @@ import { getRubric, overallScore } from "@/lib/rubrics";
 import type { AnalysisReport } from "@/lib/schema/report";
 import type { SelfScore } from "@/lib/selfScore";
 import { hasLimits, koreanDuration, type TimeLimits } from "@/lib/timeLimits";
+import { citationsByChunk } from "@/lib/transcriptEvidence";
 
 export interface PrintInfo {
   title: string;
@@ -161,6 +162,7 @@ export function PrintableReport({
   includeTranscript: boolean;
 }) {
   const rubric = getRubric(report.mode);
+  const citations = citationsByChunk(report);
   const showSelf = aiAvailable && selfScore?.mode === report.mode;
   const time = timeLimits && hasLimits(timeLimits)
     ? [
@@ -224,7 +226,7 @@ export function PrintableReport({
         {report.mode === "interview" && <SelfChecklist checklist={report.checklist} />}
         <SpeechMetricsCard transcript={report.transcript} mode={report.mode} durationSec={durationSec} />
         {showSelf && <SelfScorePanel rubric={rubric} selfScore={selfScore} canScore aiScores={report.scores} />}
-        {includeTranscript && <TranscriptCard transcript={report.transcript} />}
+        {includeTranscript && <TranscriptCard transcript={report.transcript} citations={citations} />}
       </div>
 
       <footer className="mt-6 border-t border-slate-200 pt-2 text-xs text-slate-500">
