@@ -229,7 +229,7 @@ Electron으로 이 서버를 앱 안에 넣은 설치 파일(Windows .exe · mac
 
 ## 웹판 배포 (Vercel)
 
-웹판은 PC 앱·hosted와 **같은 코드**를 `NEXT_PUBLIC_APP_MODE=web`으로 빌드한 것입니다(운영 주소: [imyong-coach-ten.vercel.app](https://imyong-coach-ten.vercel.app)). 서버 DB·운영자 키가 없고, 키와 기록은 사용자 브라우저에만 저장되며 AI 요청은 브라우저에서 AI 회사로 바로 갑니다(연결 대상은 `next.config.ts`의 CSP로 OpenRouter·Gemini·OpenAI·Anthropic·xAI만 허용). 손글씨 옮겨 적기도 웹판에서는 브라우저가 Gemini 키로 사진을 직접 읽습니다.
+웹판은 PC 앱·hosted와 **같은 코드**를 `NEXT_PUBLIC_APP_MODE=web`으로 빌드한 것입니다(운영 주소: [imyong-coach-rose.vercel.app](https://imyong-coach-rose.vercel.app)). 서버 DB·운영자 키가 없고, 키와 기록은 사용자 브라우저에만 저장되며 AI 요청은 브라우저에서 AI 회사로 바로 갑니다(연결 대상은 `next.config.ts`의 CSP로 OpenRouter·Gemini·OpenAI·Anthropic·xAI만 허용). 손글씨 옮겨 적기도 웹판에서는 브라우저가 Gemini 키로 사진을 직접 읽습니다.
 
 **먼저 알아 둘 것**
 - 앱은 저장소의 `imyong-coach/` 폴더 안에 있으므로 Vercel 프로젝트의 **Root Directory를 `imyong-coach`**로 둡니다.
@@ -243,7 +243,7 @@ Electron으로 이 서버를 앱 안에 넣은 설치 파일(Windows .exe · mac
 2. **Root Directory** `imyong-coach` · Framework **Next.js** · Production Branch **`main`**으로 두고 Deploy.
 3. 이후 `main`에 병합되면 자동으로 운영에 배포되고, PR마다 미리보기 주소가 생깁니다.
 
-현재 운영 프로젝트는 Git 연결이 한 번 실패해(원인 미확인) 방법 2로 수동 배포합니다([`docs/PLAN.md`](../docs/PLAN.md) 10절).
+현재 운영 프로젝트는 이 방법으로 연결돼 있습니다(2026-12-10 확인: PR을 올리면 Vercel 봇이 미리보기 주소를 PR 댓글로 남기고, `main`에 병합하면 1~2분 안에 운영이 새로 배포됩니다). 방법 2는 Git 연결이 안 될 때의 대비책입니다.
 
 ### 방법 2. 내 컴퓨터에서 직접 배포 (Vercel CLI)
 ```bash
@@ -261,6 +261,7 @@ vercel --prod                   # 운영 배포
 
 ### 배포 전·후 확인
 - **전**: PR을 올리면 CI가 웹판 빌드와 휴대폰 크기(390px) 점검(`e2e/web-smoke.mjs`: 가짜 OpenRouter 로그인 → 분석)까지 돌립니다. 직접 돌리려면 `node e2e/web-smoke.mjs`(웹판을 `.next-web`에 빌드, `docs/screenshots/web-*.png`를 새로 만듭니다). 웹판의 지도안 손글씨 옮겨 적기는 이 점검에 들어 있지 않습니다.
+- **병합 뒤**: Vercel 프로젝트의 Deployments 맨 위 항목이 **Production**이고 커밋이 방금 병합한 것인지, 상태가 **Ready**인지 봅니다(Node 설정을 바꾼 뒤라면 'Node.js Version Production Overrides' 안내가 사라졌는지도). 휴대폰 화면은 폭 640px 미만에서 머리글 링크가 숨고 아래 탭 막대(연습·실전·지도안·리포트·기록·AI 연결)가 주요 화면을 맡으니, 새 화면을 추가했다면 그 탭 막대에도 넣어야 합니다.
 - **후**: 사이트의 `/lesson-plan`에 글칸 위 '손글씨로 썼나요?' 칸이 보이는지, 'AI 연결'에서 키를 넣고 샘플로 한 번 돌려 보는지 확인합니다. 손글씨 옮겨 적기는 **Gemini 키**가 있어야 합니다(OpenRouter 로그인만으로는 안 됨).
 
 ## 교수·학습과정안 쓰기 (인천, `/lesson-plan`)
