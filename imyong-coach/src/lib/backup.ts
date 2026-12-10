@@ -1,6 +1,8 @@
 import { markBackupDone } from "@/lib/backupReminder";
 import { timeStamp } from "@/lib/format";
 import { HISTORY_FILE_APP, type HistoryRecord } from "@/lib/history/types";
+import { parseAttempts } from "@/lib/lessonPlan/files";
+import { importAttempts, loadAttempts } from "@/lib/lessonPlan/store";
 import * as problemsDb from "@/lib/problems/db";
 import { sha256Hex } from "@/lib/problems/files";
 import { planProblemMerge } from "@/lib/problems/merge";
@@ -11,7 +13,7 @@ import { useSettingsRevision } from "@/lib/settingsMeta";
 import { applySettings, mergeSettings, parseSettings, readLocalSettings } from "@/lib/settingsSync";
 
 /**
- * 전체 백업 파일 = 분석 기록 + 문제 보관함(문제지 파일 포함) + 설정(요청 사항·모범 예시).
+ * 전체 백업 파일 = 분석 기록 + 문제 보관함(문제지 파일 포함) + 설정(요청 사항·모범 예시) + 지도안 연습 기록.
  * 예전 형식(기록만)과 같은 파일 종류라, 예전 버전에서 불러와도 기록은 그대로 읽힙니다.
  */
 
@@ -49,6 +51,7 @@ export async function buildFullBackup(records: HistoryRecord[]): Promise<string>
       problems,
       problemFiles,
       settings: readLocalSettings(),
+      lessonPlanAttempts: loadAttempts(),
     },
     null,
     2,
@@ -66,6 +69,9 @@ export interface BackupExtrasResult {
   /** 문제지 파일이 빠져 있어 건너뛴 문제 */
   problemsSkipped: number;
   settingsUpdated: boolean;
+  /** 지도안(인천) 연습 기록: 새로 들어온 것 · 더 최근 사본으로 바뀐 것 */
+  lessonPlansAdded: number;
+  lessonPlansUpdated: number;
 }
 
 /**
@@ -73,8 +79,8 @@ export interface BackupExtrasResult {
  * 지웠던 문제도 파일에 있으면 되살리고(기록과 같은 규칙), 설정은 항목마다 더 최근 것을 남깁니다.
  */
 export async function importBackupExtras(text: string): Promise<BackupExtrasResult> {
-  const result: BackupExtrasResult = { problemsAdded: 0, problemsUpdated: 0, problemsSkipped: 0, settingsUpdated: false };
-  let raw: { problems?: unknown; problemFiles?: unknown; settings?: unknown };
+  const result: BackupExtrasResult = { problemsAdded: 0, problemsUpdated: 0, problemsSkipped: 0, settingsUpdated: false, lessonPlansAdded: 0, lessonPlansUpdated: 0 };
+  let raw: { problems?: unknown; problemFiles?: unknown; settings?: unknown; lessonPlanAttempts?: unknown };
   try {
     raw = JSON.parse(text);
   } catch {
@@ -136,6 +142,12 @@ export async function importBackupExtras(text: string): Promise<BackupExtrasResu
       useSettingsRevision.setState((s) => ({ revision: s.revision + 1 }));
       result.settingsUpdated = true;
     }
+  }
+
+  if (Array.isArray(raw.lessonPlanAttempts) && raw.lessonPlanAttempts.length) {
+    const { added, updated } = importAttempts(parseAttempts(raw.lessonPlanAttempts));
+    result.lessonPlansAdded = added;
+    result.lessonPlansUpdated = updated;
   }
   return result;
 }

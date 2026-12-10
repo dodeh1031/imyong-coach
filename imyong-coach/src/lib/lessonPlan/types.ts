@@ -5,7 +5,8 @@ import { LESSON_PLAN_CRITERIA } from "@/lib/lessonPlan/rubric";
 
 /**
  * 인천 교수·학습과정안 작성 연습: 문제와 쓴 과정안(글)을 보내 연습용 점검표로 피드백을 받습니다.
- * 영상이 없어 분석 리포트(타임스탬프 기반)와 따로 두었고, 이 화면의 기록은 이 컴퓨터에만 남습니다.
+ * 영상이 없어 분석 리포트(타임스탬프 기반)와 따로 두었고, 이 화면의 기록은 이 컴퓨터에 남으며
+ * 전체 백업 파일·드라이브 폴더 동기화로 다른 컴퓨터에 옮깁니다 (lessonPlan/merge.ts · folderSync.ts).
  * (브라우저·서버 공용 형식)
  */
 
@@ -91,6 +92,8 @@ export type LessonPlanEvent = StatusEvent | ErrorEvent | { type: "done"; result:
 export const lessonPlanAttemptSchema = z.object({
   id: z.string().min(1),
   createdAt: z.string().min(1),
+  /** 지웠던 기록을 백업에서 되살렸을 때만 남김 (동기화에서 삭제 표시보다 최근으로 치기 위함) */
+  updatedAt: z.string().min(1).optional().catch(undefined),
   promptText: z.string().max(LESSON_PLAN_MAX_PROMPT),
   planText: z.string().max(LESSON_PLAN_MAX_CHARS),
   spentSec: z.number().int().min(0).nullable(),

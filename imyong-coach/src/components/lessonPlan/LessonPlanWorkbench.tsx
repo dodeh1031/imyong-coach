@@ -11,7 +11,7 @@ import { GeminiClientError, lessonPlanWithGemini } from "@/lib/gemini/api";
 import { localNotes, overLimit } from "@/lib/lessonPlan/check";
 import { lessonPlanAverage } from "@/lib/lessonPlan/normalize";
 import { LESSON_PLAN_FACTS, LESSON_PLAN_SOURCE } from "@/lib/lessonPlan/rubric";
-import { addAttempt, clearDraft, loadAttempts, loadDraft, removeAttempt, saveDraft } from "@/lib/lessonPlan/store";
+import { addAttempt, clearDraft, loadAttempts, loadDraft, removeAttempt, saveDraft, useLessonPlanRevision } from "@/lib/lessonPlan/store";
 import { LESSON_PLAN_MAX_CHARS, LESSON_PLAN_MAX_PROMPT, type LessonPlanAttempt, type LessonPlanMeta, type LessonPlanResult } from "@/lib/lessonPlan/types";
 import { SAMPLE_LESSON_PLAN, SAMPLE_LESSON_PROMPT } from "@/lib/mock/sampleLessonPlan";
 import { COST_NOTE, MODEL_OPTIONS, estimateCostUsd, formatUsd, modelLabel } from "@/lib/models";
@@ -49,6 +49,13 @@ function Workbench() {
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [attempts, setAttempts] = useState<LessonPlanAttempt[]>(loadAttempts);
+  // 폴더 동기화·백업 불러오기로 다른 컴퓨터의 기록이 들어오면 목록을 다시 읽음
+  const attemptsRevision = useLessonPlanRevision((s) => s.revision);
+  const [seenRevision, setSeenRevision] = useState(attemptsRevision);
+  if (seenRevision !== attemptsRevision) {
+    setSeenRevision(attemptsRevision);
+    setAttempts(loadAttempts());
+  }
   const [saveFailed, setSaveFailed] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const anchor = useRef<{ at: number; base: number } | null>(null);
@@ -373,7 +380,7 @@ function Workbench() {
       )}
 
       <Card>
-        <CardHeader icon={History} title="지난 연습" description="피드백을 받은 연습이 이 컴퓨터에 최근 20개까지 남아요." />
+        <CardHeader icon={History} title="지난 연습" description="피드백을 받은 연습이 최근 20개까지 남아요. 다른 컴퓨터로는 드라이브 폴더 동기화나 전체 백업으로 옮겨요(쓰던 글은 옮기지 않아요)." />
         {attempts.length === 0 ? (
           <p className="p-5 text-sm text-slate-500">아직 없어요. 과정안을 쓰고 &lsquo;AI 피드백 받기&rsquo;를 누르면 여기에 쌓여요.</p>
         ) : (
