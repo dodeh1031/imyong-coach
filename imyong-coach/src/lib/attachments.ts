@@ -5,6 +5,8 @@
  * 이 모듈은 서버에서도 상수만 가져다 쓰므로, DOM은 함수 안에서만 사용합니다.
  */
 
+import { formatBytes } from "@/lib/format";
+
 export const MAX_ATTACHMENTS = 6;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_PDF_BYTES = 15 * 1024 * 1024;
@@ -68,4 +70,20 @@ export async function prepareAttachment(file: File): Promise<File> {
 export function sameFiles(a: readonly File[] | undefined, b: readonly File[] | undefined): boolean {
   if (!a || !b || a.length !== b.length) return false;
   return a.every((f, i) => f === b[i]);
+}
+
+/** 첨부 파일 검사 (문제가 있으면 안내 문구). subject는 안내 문구에 쓰는 이름(문제지·손글씨 답안) */
+export function checkAttachmentFiles(files: { name: string; type: string; size: number }[], subject = "문제지"): string | null {
+  if (files.length > MAX_ATTACHMENTS) return `${subject}는 ${MAX_ATTACHMENTS}개까지 첨부할 수 있어요.`;
+  for (const f of files) {
+    const kind = attachmentKind(f);
+    if (!kind) return `'${f.name}'은(는) 첨부할 수 없는 형식이에요. 사진(JPG·PNG 등)이나 PDF만 올려 주세요.`;
+    if (kind === "image" && f.size > MAX_IMAGE_BYTES) return `'${f.name}' 사진이 너무 커요(${formatBytes(MAX_IMAGE_BYTES)} 이하).`;
+    if (kind === "pdf" && f.size > MAX_PDF_BYTES) return `'${f.name}' PDF가 너무 커요(${formatBytes(MAX_PDF_BYTES)} 이하).`;
+  }
+  const total = files.reduce((sum, f) => sum + f.size, 0);
+  if (total > MAX_ATTACHMENT_TOTAL) {
+    return `첨부한 ${subject}가 모두 ${formatBytes(total)}로 너무 커요(합계 ${formatBytes(MAX_ATTACHMENT_TOTAL)} 이하). 일부를 빼거나 PDF 대신 필요한 쪽만 캡처해 올려 주세요.`;
+  }
+  return null;
 }

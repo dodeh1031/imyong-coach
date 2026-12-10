@@ -113,3 +113,16 @@ export const SAMPLE_LESSON_PLAN_RESULT: LessonPlanResult = {
   summary:
     "목표와 단계 구성은 갖췄고 학생 A의 AAC를 활용한 점이 좋아요. 가장 급한 보완은 ① 평가 방법에 시기·도구와 성공 기준을 쓰는 것, ② 지원 방안을 문제가 정한 2가지로 줄이고 촉진 위계를 구체화하는 것입니다. 다음 연습은 60분 안에 이 두 가지를 먼저 쓰고 남는 시간에 교사 발문·학생 반응을 채워 보세요. (연습용 점검표 기준이며 실제 채점이 아닙니다.)",
 };
+
+/**
+ * 손글씨 사진을 글로 옮겨 적은 결과 예시(모의 모드·자동 점검용). 위 예시 과정안을 두 쪽으로 나누고,
+ * AI가 읽기 어려웠던 두 곳을 [낱말?]·[판독불가]로 표시한 모양입니다. 실제 AI가 읽은 결과가 아닙니다.
+ */
+const SAMPLE_LINES = SAMPLE_LESSON_PLAN.split("\n");
+export const SAMPLE_LESSON_PLAN_HANDWRITING = {
+  pages: [
+    { page: 1, text: SAMPLE_LINES.slice(0, 5).join("\n").replace("역할놀이를", "[역할놀이?]를") },
+    { page: 2, text: SAMPLE_LINES.slice(5).join("\n").replace("웃으며", "[판독불가]") },
+  ],
+  warnings: ["2번째 쪽 아래쪽이 조금 흐려요."],
+};

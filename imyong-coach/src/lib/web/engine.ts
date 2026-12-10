@@ -20,6 +20,8 @@ import { MODEL_OPTIONS } from "@/lib/models";
 import { buildLessonPlanSystem, buildLessonPlanUser, lessonPlanJudgeAddendum } from "@/lib/lessonPlan/prompt";
 import { toLessonPlanResult } from "@/lib/lessonPlan/normalize";
 import { lessonPlanResultSchema, type LessonPlanMeta, type LessonPlanPayload, type LessonPlanResult } from "@/lib/lessonPlan/types";
+import { buildTranscribeSystem, buildTranscribeUser, toTranscription, transcribeResponseSchema, type TranscribePayload, type Transcription } from "@/lib/lessonPlan/transcribe";
+import { checkAttachmentFiles } from "@/lib/attachments";
 import { buildPracticeSystem, buildPracticeUser } from "@/lib/practice/prompt";
 import { practiceResultSchema, type PracticeMeta, type PracticePayload, type PracticeResult } from "@/lib/practice/types";
 import { getRubric } from "@/lib/rubrics";
@@ -364,6 +366,49 @@ export async function webLessonPlan(payload: LessonPlanPayload, opts: { signal: 
     const result = toLessonPlanResult(raw);
     if (!result) throw new GeminiError("BAD_RESPONSE", "AI 응답 형식이 맞지 않아요. 다시 시도해 주세요.");
     return { result, meta: { model: used, mock: false, elapsedMs: Date.now() - started, usage } };
+  } catch (err) {
+    throw asClientError(err, model);
+  }
+}
+
+/* ── 손글씨 교수·학습과정안 옮겨 적기 (사진을 읽는 일이라 Gemini로만) ── */
+
+export async function webTranscribeLessonPlan(
+  payload: TranscribePayload,
+  files: File[],
+  opts: { signal: AbortSignal; onStatus: (message: string) => void },
+): Promise<{ result: Transcription; meta: LessonPlanMeta }> {
+  const keys = await loadWebKeys();
+  const model = payload.model && MODEL_OPTIONS.some((m) => m.id === payload.model) ? payload.model : DEFAULT_MODEL;
+  const started = Date.now();
+  try {
+    const problem = files.length === 0 ? "올린 사진이나 PDF가 없어요." : checkAttachmentFiles(files, "답안 사진");
+    if (problem) throw new GeminiError("BAD_REQUEST", problem);
+    if (!keys.gemini) throw new GeminiError("NO_API_KEY", "손글씨를 읽으려면 'AI 연결'에서 Gemini 키(무료)를 넣어 주세요. 키가 없으면 글로 직접 입력할 수 있어요.");
+    const attachments = await Promise.all(files.map(async (f) => ({ mime: attachmentMime(f), base64: await toB64(f) })));
+    const user = buildTranscribeUser({
+      images: files.filter((f) => attachmentKind(f) === "image").length,
+      pdfs: files.filter((f) => attachmentKind(f) === "pdf").length,
+    });
+    opts.onStatus(`AI가 손글씨를 읽는 중… (${files.length}쪽, 30초~1분)`);
+    const ai = new GoogleGenAI({ apiKey: keys.gemini });
+    const res = await ai.models.generateContent({
+      model,
+      contents: [createUserContent([...attachments.map((a) => createPartFromBase64(a.base64, a.mime)), { text: user }])],
+      config: {
+        systemInstruction: buildTranscribeSystem(),
+        responseMimeType: "application/json",
+        responseJsonSchema: toGeminiJsonSchema(transcribeResponseSchema),
+        mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH,
+        maxOutputTokens: 16384,
+        abortSignal: opts.signal,
+      },
+    });
+    const result = toTranscription(parseModelJson(res.text ?? ""));
+    if (!result) throw new GeminiError("BAD_RESPONSE", "손글씨를 읽지 못했어요. 글씨가 잘 보이게(밝은 곳에서 정면으로, 종이 전체가 나오게) 다시 찍어 올려 주세요.");
+    const u = res.usageMetadata;
+    const usage = u ? { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null } : null;
+    return { result, meta: { model, mock: false, elapsedMs: Date.now() - started, usage } };
   } catch (err) {
     throw asClientError(err, model);
   }

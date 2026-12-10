@@ -1,6 +1,7 @@
 import { IS_WEB } from "@/lib/web/mode";
 import type { CheckEvent, CheckPayload } from "@/lib/check/types";
 import type { LessonPlanEvent, LessonPlanMeta, LessonPlanPayload, LessonPlanResult } from "@/lib/lessonPlan/types";
+import type { LessonPlanTranscribeEvent, TranscribePayload, Transcription } from "@/lib/lessonPlan/transcribe";
 import type { PracticeEvent, PracticeMeta, PracticePayload, PracticeResult } from "@/lib/practice/types";
 import type {
   AnalysisMeta,
@@ -154,6 +155,27 @@ export async function lessonPlanWithGemini(
     else out = { result: e.result, meta: e.meta };
   });
   if (!out) throw new GeminiClientError("BAD_RESPONSE", "확인 결과를 받지 못했습니다. 다시 시도해 주세요.");
+  return out;
+}
+
+/** 손글씨 교수·학습과정안(사진·PDF)을 글로 옮겨 적기 (평가 아님. 옮긴 글은 선생님이 확인·수정한 뒤 피드백으로 보냄) */
+export async function transcribeLessonPlanWithGemini(
+  payload: TranscribePayload,
+  files: File[],
+  opts: { signal: AbortSignal; onStatus: (message: string) => void },
+): Promise<{ result: Transcription; meta: LessonPlanMeta }> {
+  if (IS_WEB) return (await import("@/lib/web/engine")).webTranscribeLessonPlan(payload, files, opts);
+  const form = new FormData();
+  form.append("payload", JSON.stringify(payload));
+  for (const file of files) form.append("files", file);
+  const res = await post("/api/lesson-plan/transcribe", form, opts.signal);
+  let out: { result: Transcription; meta: LessonPlanMeta } | null = null;
+  await readNdjson<LessonPlanTranscribeEvent>(res, (e) => {
+    if (e.type === "status") opts.onStatus(e.message);
+    else if (e.type === "error") throw new GeminiClientError(e.code, e.message, e.detail);
+    else out = { result: e.result, meta: e.meta };
+  });
+  if (!out) throw new GeminiClientError("BAD_RESPONSE", "옮겨 적은 결과를 받지 못했습니다. 다시 시도해 주세요.");
   return out;
 }
 

@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import clsx from "clsx";
-import { BookOpenCheck, Clock, FilePenLine, History, LoaderCircle, Pause, Play, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import { BookOpenCheck, Clock, FilePenLine, History, LoaderCircle, Pause, Play, RotateCcw, ScanSearch, Sparkles, Trash2, X } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { HandwritingImport } from "@/components/lessonPlan/HandwritingImport";
 import { LessonPlanResultView } from "@/components/lessonPlan/LessonPlanResultView";
 import { ENGINE_LABEL } from "@/lib/ai/types";
 import { formatSeconds } from "@/lib/format";
@@ -11,6 +12,7 @@ import { GeminiClientError, lessonPlanWithGemini } from "@/lib/gemini/api";
 import { localNotes, overLimit } from "@/lib/lessonPlan/check";
 import { lessonPlanAverage, lessonPlanPoints } from "@/lib/lessonPlan/normalize";
 import { LESSON_PLAN_FACTS, LESSON_PLAN_SOURCE } from "@/lib/lessonPlan/rubric";
+import { findUnclear, mergeTranscription, nextUnclear } from "@/lib/lessonPlan/transcribe";
 import { addAttempt, clearDraft, loadAttempts, loadDraft, removeAttempt, saveDraft, useLessonPlanRevision } from "@/lib/lessonPlan/store";
 import { LESSON_PLAN_MAX_CHARS, LESSON_PLAN_MAX_PROMPT, type LessonPlanAttempt, type LessonPlanMeta, type LessonPlanResult } from "@/lib/lessonPlan/types";
 import { SAMPLE_LESSON_PLAN, SAMPLE_LESSON_PROMPT } from "@/lib/mock/sampleLessonPlan";
@@ -61,6 +63,9 @@ function Workbench() {
   const anchor = useRef<{ at: number; base: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const planRef = useRef<HTMLTextAreaElement>(null);
+  /** 손글씨 사진 올리기 부분을 새로 시작하려고 바꾸는 값 (새로 쓰기·이어서 고쳐 쓰기) */
+  const [photoKey, setPhotoKey] = useState(0);
 
   // 시계: 시작한 순간 기준으로 계산해, 탭이 뒤에 가려져 타이머가 느려져도 시간이 틀어지지 않게
   useEffect(() => {
@@ -89,6 +94,7 @@ function Workbench() {
   const left = LIMIT_SEC - elapsed;
   const over = left < 0;
   const notes = useMemo(() => localNotes(planText, promptText), [planText, promptText]);
+  const unclear = useMemo(() => findUnclear(planText), [planText]);
   const canSubmit = planText.trim().length >= MIN_CHARS && !busy;
   const emptyDraft = !promptText.trim() && !planText.trim() && elapsed === 0;
 
@@ -114,7 +120,28 @@ function Workbench() {
     setShown(null);
     setError(null);
     setConfirmReset(false);
+    setPhotoKey((k) => k + 1);
     clearDraft();
+  }
+
+  /** 손글씨에서 옮겨 적은 글을 글칸에 넣음 (이미 쓴 글은 지우지 않고, 고르면 뒤에 붙임) */
+  function insertTranscription(text: string, mode: "replace" | "append") {
+    setPlanText((cur) => mergeTranscription(cur, text, mode));
+    setConfirmReset(false);
+    setShown(null);
+  }
+
+  /** 글칸에서 AI가 읽기 어려워 표시한 다음 곳([낱말?]·[판독불가])을 골라 줌 */
+  function goToUnclear() {
+    const el = planRef.current;
+    if (!el) return;
+    const spot = nextUnclear(planText, el.selectionEnd ?? 0);
+    if (!spot) return;
+    el.focus();
+    el.setSelectionRange(spot.start, spot.end);
+    // 긴 글에서도 보이도록 그 줄 근처로 스크롤
+    const line = planText.slice(0, spot.start).split("\n").length - 1;
+    el.scrollTop = Math.max(0, line * 22 - el.clientHeight / 2);
   }
 
   function fillExample() {
@@ -173,6 +200,7 @@ function Workbench() {
     setRunning(false);
     setShown(null);
     setConfirmReset(false);
+    setPhotoKey((k) => k + 1);
   }
 
   return (
@@ -191,7 +219,7 @@ function Workbench() {
           <li>
             시험: {LESSON_PLAN_FACTS.examDate} · {LESSON_PLAN_FACTS.sheets} · 검은색 필기구로 손글씨
           </li>
-          <li>이 화면은 글(타자)로 연습해요. 시험은 손글씨이므로, 쓴 뒤 답안지 2매에 들어가는지 직접 옮겨 써서 확인하세요.</li>
+          <li>글(타자)로 쓰거나, 종이에 손으로 쓴 답안을 사진·PDF로 올려 글로 옮길 수 있어요. 시험은 손글씨이므로 답안지 2매에 들어가는지는 직접 써 보며 확인하세요.</li>
           <li>문제가 요구한 가짓수를 넘기면 초과분은 채점되지 않고, 개인정보를 드러내면 답안지 전체가 채점되지 않아요(공고).</li>
         </ul>
       </aside>
@@ -266,11 +294,13 @@ function Workbench() {
       <Card>
         <CardHeader icon={FilePenLine} title="내 교수·학습과정안" description="문제의 조건 순서대로, 손글씨로 옮겨 쓸 수 있게 개조식으로 쓰면 좋아요." />
         <div className="space-y-3 p-5">
+          <HandwritingImport key={photoKey} model={model} hasText={planText.trim().length > 0} disabled={!!busy} onInsert={insertTranscription} />
           <label htmlFor="lp-plan" className="sr-only">
             교수·학습과정안 쓰기
           </label>
           <textarea
             id="lp-plan"
+            ref={planRef}
             value={planText}
             onChange={(e) => setPlanText(e.target.value.slice(0, LESSON_PLAN_MAX_CHARS))}
             rows={16}
@@ -283,6 +313,20 @@ function Workbench() {
             </span>
             {saveFailed && <span className="text-amber-700">이 컴퓨터에 저장하지 못했어요(저장 공간·사생활 보호 모드). 글을 따로 복사해 두세요.</span>}
           </div>
+          {unclear.length > 0 && (
+            <div role="status" aria-label="확인이 필요한 곳" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-950">
+              <span>
+                AI가 읽기 어려워 표시한 곳이 <b>{unclear.length}곳</b> 있어요. 사진과 비교해 고쳐 주세요([낱말?]·[판독불가]).
+              </span>
+              <button
+                type="button"
+                onClick={goToUnclear}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-sky-800 ring-1 ring-sky-300 hover:bg-sky-100"
+              >
+                <ScanSearch className="size-3.5" aria-hidden /> 다음 확인할 곳
+              </button>
+            </div>
+          )}
           {notes.length > 0 && (
             <ul aria-label="작성 규정 알림" aria-live="polite" className="space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
               {notes.map((n) => (
