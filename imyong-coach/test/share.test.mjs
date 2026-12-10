@@ -13,6 +13,7 @@ const { limitsForMode, EMPTY_TIME_LIMITS } = await importApp("src/lib/timeLimits
 const { initialTimes, recordLimitSec, examTimeLimits } = await importApp("src/lib/exam.ts");
 const { pickPriorities } = await importApp("src/lib/followUp.ts");
 const { MODE_META } = await importApp("src/lib/constants.ts");
+const { newRecord, buildHistoryFile, parseHistoryFile } = await importApp("src/lib/history/files.ts");
 
 test("share 모드가 등록되어 있고 채점표는 4영역 × 3기준(id 중복 없음)", () => {
   assert.ok(EVAL_MODES.includes("share"));
@@ -113,4 +114,16 @@ test("다음 연습에서 집중할 점: 문항 요구 미충족과 critical 장
   assert.ok(points.some((p) => p.label === "반드시 보완"), "critical 장면");
   assert.ok(points.some((p) => p.label.startsWith("문항 요구")), "문항 요구 부분 충족/미충족");
   assert.ok(!points.some((p) => p.label.includes("수업 조건")), "수업 조건이라는 말은 수업실연 전용");
+});
+
+test("수업나눔 기록도 백업 파일로 내보냈다가 다시 불러올 수 있다 (세 모드 모두)", () => {
+  const records = EVAL_MODES.map((mode) =>
+    newRecord({ mode, title: `${mode} 연습`, promptText: "문항", durationSec: 120, report: SAMPLE_REPORTS[mode], meta: null }),
+  );
+  const back = parseHistoryFile(buildHistoryFile(records));
+  assert.equal(back.length, EVAL_MODES.length, "형식 오류로 빠진 기록이 없어야 함");
+  assert.deepEqual(back.map((r) => r.mode).sort(), [...EVAL_MODES].sort());
+  const share = back.find((r) => r.mode === "share");
+  assert.equal(share.report.mode, "share");
+  assert.equal(share.source, "imported");
 });

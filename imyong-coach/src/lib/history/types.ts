@@ -7,6 +7,7 @@ import {
   demoReportSchema,
   evalModeSchema,
   interviewReportSchema,
+  shareReportSchema,
   type AnalysisReport,
   type EvalMode,
 } from "@/lib/schema/report";
@@ -45,7 +46,7 @@ export interface HistoryRecord {
   source: "local" | "imported";
 }
 
-const reportSchema = z.union([demoReportSchema, interviewReportSchema]);
+const reportSchema = z.union([demoReportSchema, interviewReportSchema, shareReportSchema]);
 
 /** 불러오기 검증용 (영상은 백업 파일에 포함되지 않음) */
 export const historyRecordSchema = z
