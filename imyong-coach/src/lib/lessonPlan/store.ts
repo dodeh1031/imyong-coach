@@ -1,14 +1,30 @@
+import { create } from "zustand";
+import { createTombstoneList } from "@/lib/history/tombstones";
+import { MAX_ATTEMPTS, byNewest, planAttemptMerge } from "@/lib/lessonPlan/merge";
 import { lessonPlanAttemptSchema, type LessonPlanAttempt } from "@/lib/lessonPlan/types";
 
 /**
  * 교수·학습과정안 연습의 이 컴퓨터 저장소 (localStorage).
- *  - draft: 쓰는 중인 글·시간 (새로고침·실수로 창을 닫아도 이어서 쓰기)
- *  - attempts: 피드백까지 받은 연습 기록 (최근 20개)
- * 영상 기록(IndexedDB·폴더 동기화)과는 따로 두었습니다.
+ *  - draft: 쓰는 중인 글·시간 (새로고침·실수로 창을 닫아도 이어서 쓰기). 컴퓨터마다 따로이며 옮기지 않음
+ *  - attempts: 피드백까지 받은 연습 기록 (최근 20개). 전체 백업·드라이브 폴더 동기화로 옮김
+ * 영상 기록(IndexedDB)과는 따로 두었습니다.
  */
 const DRAFT_KEY = "imyong.lessonPlan.draft.v1";
 const ATTEMPTS_KEY = "imyong.lessonPlan.attempts.v1";
-export const MAX_ATTEMPTS = 20;
+export { MAX_ATTEMPTS };
+
+/** 지운 연습 기록 표시 — 폴더 동기화 때 다른 컴퓨터에 남은 같은 기록을 지우고, 지운 기록이 되살아나지 않게 함 */
+export const lessonPlanTombstones = createTombstoneList("imyong-coach:lessonplan-deleted");
+
+/**
+ * 연습 기록이 바뀐 횟수.
+ *  - revision: 어떤 이유로든 바뀜 (화면 목록 새로 읽기용)
+ *  - localRevision: 이 컴퓨터에서 직접 바꿈 (저장·지우기·백업 불러오기) — 폴더 자동 동기화 신호. 동기화로 받은 변경에는 올리지 않음
+ */
+export const useLessonPlanRevision = create<{ revision: number; localRevision: number }>(() => ({ revision: 0, localRevision: 0 }));
+
+const bump = (local: boolean) =>
+  useLessonPlanRevision.setState((s) => ({ revision: s.revision + 1, localRevision: s.localRevision + (local ? 1 : 0) }));
 
 export interface LessonPlanDraft {
   promptText: string;
@@ -67,14 +83,47 @@ export function loadAttempts(): LessonPlanAttempt[] {
   return raw
     .map((a) => lessonPlanAttemptSchema.safeParse(a))
     .flatMap((p) => (p.success ? [p.data] : []))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .sort(byNewest)
     .slice(0, MAX_ATTEMPTS);
 }
 
 export function addAttempt(a: LessonPlanAttempt): boolean {
-  return write(ATTEMPTS_KEY, [a, ...loadAttempts().filter((x) => x.id !== a.id)].slice(0, MAX_ATTEMPTS));
+  const ok = write(ATTEMPTS_KEY, [a, ...loadAttempts().filter((x) => x.id !== a.id)].sort(byNewest).slice(0, MAX_ATTEMPTS));
+  if (ok) bump(true);
+  return ok;
 }
 
 export function removeAttempt(id: string): boolean {
-  return write(ATTEMPTS_KEY, loadAttempts().filter((a) => a.id !== id));
+  const ok = write(ATTEMPTS_KEY, loadAttempts().filter((a) => a.id !== id));
+  if (ok) {
+    lessonPlanTombstones.add(id);
+    bump(true);
+  }
+  return ok;
+}
+
+/** 폴더 동기화로 합친 결과를 그대로 저장 (동기화 신호는 보내지 않음) */
+export function applySyncedAttempts(list: LessonPlanAttempt[]): boolean {
+  const ok = write(ATTEMPTS_KEY, [...list].sort(byNewest).slice(0, MAX_ATTEMPTS));
+  if (ok) bump(false);
+  return ok;
+}
+
+/**
+ * 백업 파일의 연습 기록 불러오기. 이 컴퓨터에서 지웠던 기록도 파일에 있으면 되살림:
+ * 지운 표시를 없애고 '방금 되살림'(updatedAt)으로 남겨 동기화에서도 유지.
+ */
+export function importAttempts(incoming: LessonPlanAttempt[]): { added: number; updated: number } {
+  const local = loadAttempts();
+  const plan = planAttemptMerge(local, incoming);
+  if (plan.added + plan.updated === 0) return { added: 0, updated: 0 };
+  const localIds = new Set(local.map((a) => a.id));
+  const deleted = new Set(lessonPlanTombstones.load().map((t) => t.id));
+  const restored = plan.merged.filter((a) => !localIds.has(a.id) && deleted.has(a.id)).map((a) => a.id);
+  const now = new Date().toISOString();
+  const merged = plan.merged.map((a) => (restored.includes(a.id) ? { ...a, updatedAt: now } : a));
+  if (!write(ATTEMPTS_KEY, merged)) return { added: 0, updated: 0 };
+  lessonPlanTombstones.forget(restored);
+  bump(true);
+  return { added: plan.added, updated: plan.updated };
 }

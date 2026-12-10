@@ -151,11 +151,12 @@ export function HistoryPage() {
       } catch (err) {
         recordsError = err;
       }
-      // 전체 백업이면 문제 보관함·설정도 (예전 백업 파일에는 없음)
+      // 전체 백업이면 문제 보관함·설정·지도안 연습 기록도 (예전 백업 파일에는 없음)
       const extras = await importBackupExtras(text).catch(() => null);
       const extraParts = [
         extras && extras.problemsAdded + extras.problemsUpdated > 0 && `문제 보관함 ${extras.problemsAdded + extras.problemsUpdated}개`,
         extras?.settingsUpdated && "AI 요청 사항·모범 예시",
+        extras && extras.lessonPlansAdded + extras.lessonPlansUpdated > 0 && `지도안 연습 ${extras.lessonPlansAdded + extras.lessonPlansUpdated}개`,
       ].filter(Boolean);
       const extraText = extraParts.length
         ? ` ${extraParts.join(", ")}도 반영했어요.${extras?.problemsSkipped ? ` (문제지 파일이 빠진 문제 ${extras.problemsSkipped}개는 건너뜀)` : ""}`
@@ -193,7 +194,7 @@ export function HistoryPage() {
           <Button
             label={`전체 백업 (${records.length})`}
             isDisabled={records.length === 0}
-            tooltip="분석 기록 + 문제 보관함(문제지 포함) + AI 요청 사항·모범 예시를 한 파일로"
+            tooltip="분석 기록 + 문제 보관함(문제지 포함) + AI 요청 사항·모범 예시 + 지도안 연습 기록을 한 파일로"
             icon={<Download className="size-4" aria-hidden />}
             onClick={() => void downloadFullBackup(records)}
           />

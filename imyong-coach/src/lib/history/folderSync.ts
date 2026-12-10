@@ -5,6 +5,8 @@ import { useHistoryStore } from "@/lib/history/store";
 import { loadTombstones, saveTombstones } from "@/lib/history/tombstones";
 import type { HistoryRecord, Tombstone } from "@/lib/history/types";
 import { kvDelete, kvGet, kvSet } from "@/lib/kv";
+import { syncLessonPlansInFolder, type LessonPlanSyncResult } from "@/lib/lessonPlan/folderSync";
+import { useLessonPlanRevision } from "@/lib/lessonPlan/store";
 import { syncProblemsInFolder, type ProblemSyncResult } from "@/lib/problems/folderSync";
 import { useProblemsStore } from "@/lib/problems/store";
 import { useSettingsRevision } from "@/lib/settingsMeta";
@@ -20,6 +22,7 @@ import { syncSettingsInFolder } from "@/lib/settingsSync";
  *  - 영상은 옮기지 않습니다 (용량). 리포트·점수·자기 채점·시간 조건만.
  *  - 문제 보관함(문제 글·문제지·시간 조건)도 같은 폴더로 옮깁니다 (problems/folderSync.ts).
  *  - AI 요청 사항·모범 피드백 예시도 imyong-settings.json으로 옮깁니다 (settingsSync.ts).
+ *  - 인천 지도안 연습 기록도 imyong-lessonplans.json으로 옮깁니다 (lessonPlan/folderSync.ts).
  *  - 폴더 안의 imyong-history*.json 파일을 모두 읽습니다 ('전체 백업' 파일을 넣어 두어도 합쳐짐, 드라이브 충돌 사본도 포함).
  *  - 쓰는 파일은 imyong-history-sync.json 하나이며, 내용이 바뀔 때만 씁니다.
  *  - 폴더 사용 허용은 브라우저가 관리합니다. 허용된 동안에는 분석·자기 채점·삭제 뒤 자동으로 동기화합니다.
@@ -57,6 +60,8 @@ export interface FolderSyncResult {
   problems?: ProblemSyncResult;
   /** 다른 컴퓨터의 설정(요청 사항·모범 예시)을 반영했는지 */
   settingsUpdated?: boolean;
+  /** 지도안 연습 기록 동기화 결과 (예전 기록에는 없음) */
+  lessonPlans?: LessonPlanSyncResult;
 }
 
 export type FolderSyncStatus =
@@ -234,6 +239,7 @@ async function syncOnce(interactive: boolean): Promise<FolderSyncResult | null> 
     // ④ 문제 보관함 ⑤ 설정(요청 사항·모범 예시)
     const problems = await syncProblemsInFolder(h, (msg) => new FolderSyncError(msg));
     const settings = await syncSettingsInFolder(h, (msg) => new FolderSyncError(msg));
+    const lessonPlans = await syncLessonPlansInFolder(h, (msg) => new FolderSyncError(msg));
 
     const result: FolderSyncResult = {
       at: new Date().toISOString(),
@@ -241,9 +247,10 @@ async function syncOnce(interactive: boolean): Promise<FolderSyncResult | null> 
       updated: plan.update.length,
       removed: plan.remove.length,
       total: merged.length,
-      wrote: wrote || problems.wrote || settings.wrote,
+      wrote: wrote || problems.wrote || settings.wrote || lessonPlans.wrote,
       problems,
       settingsUpdated: settings.updated,
+      lessonPlans,
     };
     saveLast(result);
     setState({ status: "ready", last: result, error: null, pending: false });
@@ -339,6 +346,10 @@ function watchHistory() {
   useSettingsRevision.subscribe((s, prev) => {
     if (s.revision !== prev.revision) onLocalChange();
   });
+  // 지도안 연습 기록을 저장·삭제해도 (동기화로 받은 변경은 신호를 보내지 않음)
+  useLessonPlanRevision.subscribe((s, prev) => {
+    if (s.localRevision !== prev.localRevision) onLocalChange();
+  });
 }
 
 /** 화면 표시용 */
@@ -348,12 +359,15 @@ export const fmtSyncTime = (iso: string) =>
 export function syncSummary(r: FolderSyncResult): string {
   const p = r.problems;
   const problemChanges = p ? p.added + p.updated + p.removed : 0;
+  const l = r.lessonPlans;
+  const lessonChanges = l ? l.added + l.updated + l.removed : 0;
   const parts = [
     r.added && `새 기록 ${r.added}개`,
     r.updated && `바뀐 기록 ${r.updated}개`,
     r.removed && `지운 기록 ${r.removed}개`,
     problemChanges && `보관함 문제 ${problemChanges}개`,
     r.settingsUpdated && "요청 사항·모범 예시",
+    lessonChanges && `지도안 연습 ${lessonChanges}개`,
   ].filter(Boolean);
   const base = parts.length ? `${parts.join(", ")} 반영` : r.wrote ? "이 컴퓨터 기록을 폴더에 저장" : "바뀐 내용 없음";
   return p?.waiting ? `${base} (문제지 파일을 기다리는 문제 ${p.waiting}개는 다음 동기화 때 가져와요)` : base;
