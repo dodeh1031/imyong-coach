@@ -19,6 +19,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Tabs } from "@/components/ui/Tabs";
 import { BackupReminder } from "@/components/history/BackupReminder";
 import { CriterionTrendCard } from "@/components/history/CriterionTrendCard";
+import { buildAreaTrend, describeAreaTrend } from "@/lib/history/areaTrend";
 import { Delta } from "@/components/history/Delta";
 import { PracticePlanCard } from "@/components/history/PracticePlanCard";
 import { FolderSyncCard, FolderSyncHint } from "@/components/history/FolderSyncCard";
@@ -90,6 +91,9 @@ export function HistoryPage() {
     overall: overallScore(rubric, record.report.scores),
     areas: rubric.areas.map((a) => areaAverage(a, record.report.scores)),
   }));
+  // 가장 약한 영역 추이 (고른 문제 범위의 기록 기준)
+  const areaTrend = buildAreaTrend(rubric, list);
+  const areaNote = describeAreaTrend(areaTrend);
   const first = rows[0];
   const latest = rows.at(-1);
   const best = rows.reduce<number | null>((m, r) => (m === null || r.overall > m ? r.overall : m), null);
@@ -312,6 +316,30 @@ export function HistoryPage() {
                   {/* 옆 그래프 카드와 높이를 맞추고, 남는 높이는 영역 줄 사이에 고르게 나눔 */}
                   <Card className="flex flex-col">
                     <CardHeader title="영역별 변화" description={`영역 점수(${SCORE_MAX}점 만점) · 첫 회 → 최근`} />
+                    {areaNote && (
+                      <div
+                        role="note"
+                        aria-label="가장 약한 영역"
+                        className={clsx(
+                          "mx-5 mt-4 rounded-lg border px-4 py-3 text-sm",
+                          areaTrend.weakest.length ? "border-rose-200 bg-rose-50/60 text-rose-950" : "border-slate-200 bg-slate-50 text-slate-700",
+                        )}
+                      >
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                          {areaNote.headline}
+                          {areaNote.streak >= 2 && (
+                            <span className="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-semibold text-white">{areaNote.streak}회 연속 가장 낮음</span>
+                          )}
+                        </p>
+                        {areaNote.details.length > 0 && (
+                          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs leading-relaxed text-slate-700">
+                            {areaNote.details.map((d) => (
+                              <li key={d}>{d}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
                     <table className="w-full flex-1 text-sm">
                       <thead className="sr-only">
                         <tr>
@@ -329,6 +357,11 @@ export function HistoryPage() {
                             <tr key={area.id}>
                               <th scope="row" className="px-5 py-3 text-left font-medium">
                                 {area.label}
+                                {areaTrend.rows[ai]?.isWeakest && (
+                                  <span className="ml-2 inline-block rounded-full bg-rose-50 px-2 py-0.5 align-middle text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
+                                    가장 약함
+                                  </span>
+                                )}
                               </th>
                               <td className="py-3">
                                 <Sparkline
