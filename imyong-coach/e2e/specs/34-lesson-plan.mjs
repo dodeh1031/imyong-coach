@@ -185,7 +185,7 @@ export default async function run(t) {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${t.base}/`);
-  await page.getByRole("navigation", { name: "주요 화면" }).getByRole("tab", { name: "지도안" }).click();
+  await page.getByRole("navigation", { name: "주요 화면" }).getByRole("link", { name: "지도안" }).click();
   await page.waitForURL("**/lesson-plan");
   await visible("text=교수·학습과정안 쓰기 (인천)").first().waitFor();
   t.ok(true, "tapping 지도안 in the bottom tab bar opens the lesson-plan screen");
