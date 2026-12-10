@@ -234,7 +234,7 @@ Electron으로 이 서버를 앱 안에 넣은 설치 파일(Windows .exe · mac
 **먼저 알아 둘 것**
 - 앱은 저장소의 `imyong-coach/` 폴더 안에 있으므로 Vercel 프로젝트의 **Root Directory를 `imyong-coach`**로 둡니다.
 - 빌드 설정은 `imyong-coach/vercel.json`에 있습니다: Next.js · 설치 `npm ci` · 빌드 `NEXT_PUBLIC_APP_MODE=web next build`. 대시보드에 따로 적은 빌드 명령이 있어도 이 파일이 우선합니다.
-- Node.js 버전은 **22**로 맞춥니다(Project Settings → General → Node.js Version). CI도 22로 돌립니다.
+- Node.js 버전은 **22**로 맞춥니다(Project → Settings → **Build and Deployment** → Node.js Version). 새 프로젝트의 기본값은 22보다 새 버전일 수 있는데, CI는 22로만 점검하므로 22.x로 바꿔 둡니다. 바꾼 뒤에는 Deployments에서 Redeploy해야 적용됩니다.
 - **환경변수는 넣지 않습니다.** 웹판은 사용자가 자기 키를 브라우저에 넣는 구조라 서버에 키가 필요 없고, 운영자 키(`GEMINI_API_KEY` 등)나 `APP_MODE`를 넣으면 비용·보안 문제가 생길 수 있습니다.
 - Vercel Hobby(무료)는 **비상업 용도만** 허용합니다. 유료화·광고를 붙이면 Pro로 옮겨야 합니다([약관](https://vercel.com/docs/plans/hobby)).
 

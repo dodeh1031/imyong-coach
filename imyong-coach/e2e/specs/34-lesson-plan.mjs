@@ -169,5 +169,27 @@ export default async function run(t) {
   t.ok(overflow <= 0, `no horizontal scroll at 390px (overflow ${overflow}px)`);
   await page.screenshot({ path: t.shot("lesson-plan-mobile.png"), fullPage: true });
 
+  t.step("10. 휴대폰 폭: 머리글 링크가 숨어도 아래 탭 막대에서 '지도안'으로 갈 수 있음 (좁은 폰 폭에서도 6개 탭이 안 넘침)");
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${t.base}/`);
+    const bar = page.getByRole("navigation", { name: "주요 화면" });
+    await bar.waitFor();
+    const m = await bar.evaluate((el) => ({
+      over: el.scrollWidth - el.clientWidth,
+      tabs: [...el.querySelectorAll('a[href]')].map((a) => ({ href: a.getAttribute("href"), w: Math.round(a.getBoundingClientRect().width), right: Math.round(a.getBoundingClientRect().right) })),
+      width: document.documentElement.clientWidth,
+    }));
+    t.ok(m.tabs.some((x) => x.href === "/lesson-plan"), `bottom tab bar has 지도안 at ${width}px`);
+    t.ok(m.over <= 0 && m.tabs.every((x) => x.right <= m.width && x.w >= 48), `tabs fit at ${width}px (${m.tabs.map((x) => x.w).join("/")}px)`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${t.base}/`);
+  await page.getByRole("navigation", { name: "주요 화면" }).getByRole("link", { name: "지도안" }).click();
+  await page.waitForURL("**/lesson-plan");
+  await visible("text=교수·학습과정안 쓰기 (인천)").first().waitFor();
+  t.ok(true, "tapping 지도안 in the bottom tab bar opens the lesson-plan screen");
+  await page.screenshot({ path: t.shot("lesson-plan-mobile-tabbar.png") });
+
   t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
 }
