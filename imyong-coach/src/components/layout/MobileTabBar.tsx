@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, FileText, Plug, Timer, Video } from "lucide-react";
+import { BarChart3, ClipboardPen, FileText, Plug, Timer, Video } from "lucide-react";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 
-/** 휴대폰 아래 탭 막대 (640px 미만): Astryx TabList(주요 화면 navigation), 엄지로 누르기 쉬운 5개, 홈 표시줄 여백 포함 */
+/** 휴대폰 아래 탭 막대 (640px 미만): Astryx TabList(주요 화면 navigation), 엄지로 누르기 쉬운 6개(머리글 링크와 같은 화면), 홈 표시줄 여백 포함 */
 const TABS = [
   { href: "/", label: "연습", icon: Video },
   { href: "/exam", label: "실전", icon: Timer },
+  { href: "/lesson-plan", label: "지도안", icon: ClipboardPen },
   { href: "/report", label: "리포트", icon: FileText },
   { href: "/history", label: "기록", icon: BarChart3 },
   { href: "/setup", label: "AI 연결", icon: Plug },
