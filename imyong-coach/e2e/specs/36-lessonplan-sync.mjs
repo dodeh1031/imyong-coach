@@ -152,6 +152,28 @@ export default async function run(t) {
     await page.waitForTimeout(1500);
     t.ok((await listedIds()).join() === "lp-1,lp-2", "still both after another sync");
 
+    t.step("8. 분석 기록이 없어도 지도안 연습만 있으면 전체 백업을 만들고 불러올 수 있음");
+    await clearBrowser();
+    await page.goto(`${BASE}/history`);
+    await visible("text=아직 저장된 기록이 없어요").waitFor();
+    t.ok(await visible('button:has-text("전체 백업")').isDisabled(), "backup disabled when there is nothing at all");
+    await page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [ATTEMPTS_KEY, [attempts[0]]]);
+    await page.goto(`${BASE}/history`);
+    await visible("text=아직 저장된 기록이 없어요").waitFor();
+    const backupButton = visible('button:has-text("전체 백업 (지도안 1)")');
+    t.ok(await backupButton.isEnabled(), "backup enabled with only a lesson-plan attempt");
+    t.ok((await visible("text=지도안 연습 기록 1개는 위의").count()) >= 1, "empty state says the attempt can be saved with the backup button");
+    const [onlyLp] = await Promise.all([page.waitForEvent("download"), backupButton.click()]);
+    const onlyPath = t.tmp("lp-only-backup.json");
+    await onlyLp.saveAs(onlyPath);
+    const onlyBackup = JSON.parse(fs.readFileSync(onlyPath, "utf8"));
+    t.ok(onlyBackup.records.length === 0 && onlyBackup.lessonPlanAttempts?.length === 1, "backup holds just the attempt");
+    await clearBrowser();
+    await page.goto(`${BASE}/history`);
+    await importHistory(page, onlyPath);
+    await visible("text=지도안 연습 1개도 반영했어요").waitFor({ timeout: 15000 });
+    t.ok((await listedIds()).join() === "lp-1", "attempt restored from the backup that has no analysis records");
+
     t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   } finally {
     await ctx.close().catch(() => undefined);
