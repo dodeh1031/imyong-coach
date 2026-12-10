@@ -28,6 +28,7 @@ import { StorageCard, useVideoSizes } from "@/components/history/StorageCard";
 import { MODE_META } from "@/lib/constants";
 import { formatBytes, formatSeconds } from "@/lib/format";
 import { downloadFullBackup, importBackupExtras } from "@/lib/backup";
+import { useLessonAttemptCount } from "@/lib/lessonPlan/store";
 import { downloadHistoryFile, parseHistoryFile } from "@/lib/history/files";
 import { useHistoryStore } from "@/lib/history/store";
 import type { HistoryRecord } from "@/lib/history/types";
@@ -53,6 +54,7 @@ const recordCost = (r: HistoryRecord) => (r.meta && !r.meta.mock ? estimateCostU
 export function HistoryPage() {
   const router = useRouter();
   const records = useHistoryStore((s) => s.records);
+  const lessonPlanCount = useLessonAttemptCount();
   const status = useHistoryStore((s) => s.status);
   const error = useHistoryStore((s) => s.error);
   const [modeChoice, setModeChoice] = useState<EvalMode | null>(null);
@@ -192,8 +194,8 @@ export function HistoryPage() {
           />
           <Button label="기록 불러오기" icon={<Upload className="size-4" aria-hidden />} onClick={() => importRef.current?.click()} />
           <Button
-            label={`전체 백업 (${records.length})`}
-            isDisabled={records.length === 0}
+            label={records.length === 0 && lessonPlanCount > 0 ? `전체 백업 (지도안 ${lessonPlanCount})` : `전체 백업 (${records.length})`}
+            isDisabled={records.length === 0 && lessonPlanCount === 0}
             tooltip="분석 기록 + 문제 보관함(문제지 포함) + AI 요청 사항·모범 예시 + 지도안 연습 기록을 한 파일로"
             icon={<Download className="size-4" aria-hidden />}
             onClick={() => void downloadFullBackup(records)}
@@ -231,6 +233,9 @@ export function HistoryPage() {
           <p className="mt-1 text-sm text-slate-500">
             AI 분석이 끝나면 자동으로 여기에 저장됩니다. 다른 컴퓨터에서 만든 백업 파일은 &lsquo;기록 불러오기&rsquo;로 가져올 수 있어요.
           </p>
+          {lessonPlanCount > 0 && (
+            <p className="mt-1 text-sm text-slate-500">지도안 연습 기록 {lessonPlanCount}개는 위의 &lsquo;전체 백업&rsquo;으로 저장할 수 있어요.</p>
+          )}
           <div className="mt-5">
             <Button label="새 분석 시작하기" variant="primary" href="/" as={Link} />
           </div>

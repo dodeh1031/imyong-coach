@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createTombstoneList } from "@/lib/history/tombstones";
 import { MAX_ATTEMPTS, byNewest, planAttemptMerge } from "@/lib/lessonPlan/merge";
@@ -86,6 +87,25 @@ export function loadAttempts(): LessonPlanAttempt[] {
     .sort(byNewest)
     .slice(0, MAX_ATTEMPTS);
 }
+
+/** 화면용: 이 컴퓨터에 남은 지도안 연습 기록 수 (서버 렌더링 때는 0, 바뀌면 다시 읽음) */
+let countedRaw: string | null | undefined;
+let countedValue = 0;
+function snapshotCount(): number {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(ATTEMPTS_KEY);
+  } catch {
+    /* 저장소를 못 쓰는 환경 */
+  }
+  if (raw !== countedRaw) {
+    countedRaw = raw;
+    countedValue = loadAttempts().length; // 같은 값이면 다시 해석하지 않음
+  }
+  return countedValue;
+}
+export const useLessonAttemptCount = () =>
+  useSyncExternalStore((onChange) => useLessonPlanRevision.subscribe(onChange), snapshotCount, () => 0);
 
 export function addAttempt(a: LessonPlanAttempt): boolean {
   const ok = write(ATTEMPTS_KEY, [a, ...loadAttempts().filter((x) => x.id !== a.id)].sort(byNewest).slice(0, MAX_ATTEMPTS));
