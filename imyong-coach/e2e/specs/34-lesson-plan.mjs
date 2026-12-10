@@ -46,8 +46,13 @@ export default async function run(t) {
   await visible('[data-testid="lesson-plan-result"]').waitFor({ timeout: 60000 });
   const body = await page.locator('[data-testid="lesson-plan-result"]').innerText();
   for (const need of ["총평", "이렇게 고쳐 쓰세요", "문제 요구 반영", "공고 작성 규정 점검", "연습용 점검표 점수", "실제 채점이 아닙니다"]) t.ok(body.includes(need), `result shows: ${need}`);
-  const scoreRows = await page.locator('section[aria-label="학습목표·성취기준"] li, section[aria-label="학습자 이해·지원"] li, section[aria-label="교수·학습 활동"] li, section[aria-label="평가"] li, section[aria-label="작성 규정·표현"] li').count();
-  t.ok(scoreRows === 11, `11 criteria listed (${scoreRows})`);
+  const areaLabels = ["학습목표", "교수·학습활동", "평가", "자료 및 유의점", "전체"];
+  const scoreRows = await page.locator(areaLabels.map((l) => `section[aria-label="${l}"] li`).join(", ")).count();
+  t.ok(scoreRows === 25, `25 criteria listed under the 5 areas (${scoreRows})`);
+  const pointsText = await page.locator('[data-testid="lesson-plan-points"]').innerText();
+  t.ok(/14\s*\/\s*25/.test(pointsText), `table-based conversion shown: ${pointsText.replace(/\s+/g, " ")}`);
+  t.ok(body.includes("소계 19/25 → 3.8/5점") && body.includes("소계 25/50 → 5/10점"), "area subtotal → points shown like the table");
+  t.ok(body.includes("기관명·연도가 없고") && body.includes("실제 채점 점수가 아닙니다"), "the conversion is explained as practice-only");
   t.ok(!body.includes("원문과 조금 달라요"), "all quoted parts are found in the written plan");
   t.ok(body.includes("지원이 3가지 적혀 있어요") || body.includes("3가지"), "requirement advice shown");
   t.ok((await visible("text=지난 연습").count()) >= 1 && (await page.locator('ul[aria-label="지난 연습 목록"] > li').count()) === 1, "attempt saved in the list");
@@ -78,6 +83,42 @@ export default async function run(t) {
   t.ok((await timer()) === "60:00", "time reset when continuing");
   await visible('ul[aria-label="지난 연습 목록"] button:has-text("지우기")').click();
   t.ok((await page.locator('ul[aria-label="지난 연습 목록"] > li').count()) === 0, "attempt deleted");
+
+  t.step("6-2. 점검표를 바꾸기 전에 저장한 기록(예전 11개 기준)도 그대로 열림 · 지난 연습 목록에 환산은 새 기록에만");
+  await page.waitForTimeout(800);
+  await page.evaluate((key) => {
+    const ids = ["goal.clarity", "goal.standard", "learner.profile", "learner.support", "activity.flow", "activity.align", "activity.detail", "assess.method", "assess.feedback", "writing.rules", "writing.expression"];
+    const attempt = (id, hour) => ({
+      id,
+      createdAt: new Date(2026, 10, 20, hour).toISOString(),
+      promptText: "예전 문제",
+      planText: "학습목표: 인사할 수 있다. 활동: 인사하기. 평가: 관찰".repeat(2),
+      spentSec: 1500,
+      model: "gemini-4-hydrogen",
+      mock: false,
+      result: {
+        requirements: [],
+        scores: ids.map((x, i) => ({ id: x, score: (i % 5) + 1, reason: "예전 점검표로 남은 근거" })),
+        rules: [],
+        fixes: [{ quote: "평가: 관찰", problem: "기준이 없어요", rewrite: "기준을 쓰기", criterion: "assess.method" }],
+        strengths: [],
+        summary: "예전 점검표로 받은 총평입니다.",
+      },
+    });
+    localStorage.setItem(key, JSON.stringify([attempt("old-1", 9)]));
+  }, "imyong.lessonPlan.attempts.v1");
+  await page.reload();
+  await visible('ul[aria-label="지난 연습 목록"] button:has-text("열기")').click();
+  await visible('[data-testid="lesson-plan-result"]').waitFor();
+  const oldBody = await page.locator('[data-testid="lesson-plan-result"]').innerText();
+  t.ok(oldBody.includes("예전 점검표로 받은 총평입니다."), "old attempt opens with its summary");
+  t.ok(oldBody.includes("점검표를 바꾸기 전에 저장한 기록"), "says it was saved before the checklist changed");
+  const oldRows = await page.locator('section[aria-label="학습목표·성취기준"] li, section[aria-label="학습자 이해·지원"] li, section[aria-label="교수·학습 활동"] li, section[aria-label="평가"] li, section[aria-label="작성 규정·표현"] li').count();
+  t.ok(oldRows === 11, `old attempt shows its own 11 criteria (${oldRows})`);
+  t.ok((await page.locator('[data-testid="lesson-plan-points"]').count()) === 0 && !oldBody.includes("표 기준 환산"), "no table-based conversion for old attempts");
+  t.ok(oldBody.includes("평가 방법·기준의 구체성"), "old criterion labels are kept in the fix list");
+  await visible('ul[aria-label="지난 연습 목록"] button:has-text("지우기")').click();
+  t.ok((await page.locator('ul[aria-label="지난 연습 목록"] > li').count()) === 0, "old attempt deleted");
 
   t.step("7. 60분 초과: 초과 표시 · 경고 · AI에게 '초과'로 전달");
   await page.waitForTimeout(800); // 직전 자동 저장(0.4초 뒤)이 끝난 다음에 저장소를 바꿈

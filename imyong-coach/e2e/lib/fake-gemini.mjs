@@ -51,7 +51,7 @@ const error = (res, code, status, message) => json(res, code, { error: { code, m
 
 export async function startFakeGemini(port) {
   const samples = await loadSamples();
-  const { SAMPLE_LESSON_PLAN_RESULT } = await importApp("src/lib/mock/sampleLessonPlan.ts");
+  const { SAMPLE_LESSON_PLAN_RESULT, SAMPLE_LESSON_PLAN_HANDWRITING } = await importApp("src/lib/mock/sampleLessonPlan.ts");
   let mode = "ok";
   let rejectedOnce = false;
   let fileGets = 0;
@@ -123,6 +123,17 @@ export async function startFakeGemini(port) {
       const payload = JSON.parse(body.toString("utf8"));
       const userText = (payload.contents || []).flatMap((c) => c.parts || []).map((p) => p.text || "").join("\n");
       const system = JSON.stringify(payload.systemInstruction || "");
+      // 손글씨 교수·학습과정안(사진·PDF) 옮겨 적기: 사진을 읽어 글만 돌려줌 (모드로 오류·읽지 못함을 흉내)
+      if (system.includes("필기 전사 도우미")) {
+        generateLog.push({ model: g[1], mode, kind: "lessonPlanTranscribe", payload, userText });
+        if (mode === "bad-key") return error(res, 400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.");
+        const out = mode === "unreadable" ? { pages: [{ page: 1, text: "" }], warnings: ["1번째 사진에서 손글씨를 찾지 못했어요."] } : SAMPLE_LESSON_PLAN_HANDWRITING;
+        return json(res, 200, {
+          candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(out) }] }, finishReason: "STOP", index: 0 }],
+          usageMetadata: { promptTokenCount: 2500, candidatesTokenCount: 700, totalTokenCount: 3200 },
+          modelVersion: g[1],
+        });
+      }
       // 2단계 분석의 ① 인식: 발화 기록 + 비언어 관찰만 (샘플 리포트의 발화 기록 사용)
       if (system.includes("기록자")) {
         const which = system.includes("수업나눔") ? "share" : system.includes("심층면접") ? "interview" : "demo";

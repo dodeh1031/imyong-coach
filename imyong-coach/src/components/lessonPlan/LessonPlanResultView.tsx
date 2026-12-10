@@ -1,8 +1,9 @@
 import clsx from "clsx";
 import { CircleAlert, ListChecks, Lightbulb, ShieldCheck, Sparkles, ThumbsUp } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { LESSON_PLAN_AREAS, lessonPlanCriterionLabel } from "@/lib/lessonPlan/rubric";
-import { areaAverages, lessonPlanAverage, quoteInPlan } from "@/lib/lessonPlan/normalize";
+import { LEGACY_LESSON_PLAN_AREAS } from "@/lib/lessonPlan/legacyRubric";
+import { LESSON_PLAN_AREAS, LESSON_PLAN_SHEET, isLegacyLessonPlanScores, lessonPlanCriterionLabel } from "@/lib/lessonPlan/rubric";
+import { areaAverages, lessonPlanAverage, lessonPlanPoints, quoteInPlan } from "@/lib/lessonPlan/normalize";
 import { REQUIREMENT_META, RULE_META, type LessonPlanMeta, type LessonPlanResult } from "@/lib/lessonPlan/types";
 
 const SCORE_TONE = (n: number) => (n >= 4 ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : n >= 3 ? "bg-amber-50 text-amber-800 ring-amber-200" : "bg-rose-50 text-rose-700 ring-rose-200");
@@ -15,6 +16,11 @@ function Pill({ className, children }: { className: string; children: React.Reac
 export function LessonPlanResultView({ result, planText, meta }: { result: LessonPlanResult; planText: string; meta?: Pick<LessonPlanMeta, "model" | "mock"> | null }) {
   const avg = lessonPlanAverage(result);
   const areas = areaAverages(result);
+  const points = lessonPlanPoints(result);
+  // 점검표를 바꾸기 전에 저장된 기록은 그때의 영역·기준으로 보여 줌
+  const legacy = isLegacyLessonPlanScores(result.scores);
+  const rubricAreas = legacy ? LEGACY_LESSON_PLAN_AREAS : LESSON_PLAN_AREAS;
+  const pointsOf = new Map(points?.areas.map((a) => [a.area, a]));
   const scoreOf = new Map(result.scores.map((s) => [s.id, s]));
   return (
     <div className="space-y-4" data-testid="lesson-plan-result">
@@ -30,6 +36,15 @@ export function LessonPlanResultView({ result, planText, meta }: { result: Lesso
                 <span className="ml-1 text-sm font-medium text-slate-500">/ 5</span>
               </p>
             </div>
+            {points && (
+              <div data-testid="lesson-plan-points">
+                <p className="text-xs text-slate-500">표 기준 환산{!points.complete && " (일부 기준 점수 없음)"}</p>
+                <p className="text-3xl font-bold tabular-nums" aria-label={`표 기준 환산 ${points.total}점 (${points.max}점 만점)`}>
+                  {points.total}
+                  <span className="ml-1 text-sm font-medium text-slate-500">/ {points.max}</span>
+                </p>
+              </div>
+            )}
             <ul className="flex flex-1 flex-wrap gap-2" aria-label="영역별 평균">
               {areas.map((a) => (
                 <li key={a.area} className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs">
@@ -115,11 +130,27 @@ export function LessonPlanResultView({ result, planText, meta }: { result: Lesso
       </Card>
 
       <Card>
-        <CardHeader icon={CircleAlert} title="연습용 점검표 점수" description="세부 기준마다 1~5점" />
+        <CardHeader
+          icon={CircleAlert}
+          title="연습용 점검표 점수"
+          description={legacy ? "세부 기준마다 1~5점 (점검표를 바꾸기 전에 저장한 기록이라 그때의 기준으로 보여요)" : "세부 기준마다 1~5점 · 영역 소계 × 0.2 = 점수화(표 기준)"}
+        />
         <div className="space-y-5 p-5">
-          {LESSON_PLAN_AREAS.map((a) => (
+          {!legacy && (
+            <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+              &lsquo;표 기준 환산&rsquo;은 선생님이 준 채점기준표({LESSON_PLAN_SHEET.totalPoints}점 만점)의 계산법을 따른 연습용 숫자예요. 이 표에는 기관명·연도가 없고 공고의 배점(10점)과도 달라, 실제 채점 점수가 아닙니다.
+            </p>
+          )}
+          {rubricAreas.map((a) => (
             <section key={a.id} aria-label={a.label}>
-              <h3 className="text-sm font-semibold text-slate-800">{a.label}</h3>
+              <h3 className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-slate-800">
+                {a.label}
+                {pointsOf.get(a.id) && (
+                  <span className="text-xs font-medium tabular-nums text-slate-500">
+                    소계 {pointsOf.get(a.id)!.subtotal}/{pointsOf.get(a.id)!.subtotalMax} → {pointsOf.get(a.id)!.points}/{pointsOf.get(a.id)!.max}점
+                  </span>
+                )}
+              </h3>
               <ul className="mt-2 space-y-2">
                 {a.criteria.map((c) => {
                   const s = scoreOf.get(`${a.id}.${c.id}`);

@@ -32,15 +32,7 @@ import { isLocalUpload, readLocalUpload } from "@/lib/server/localUploads";
 import { getEnv } from "@/lib/server/env";
 import { guardFailNdjson, guardRequest, isSpentError, meterAi } from "@/lib/server/guard";
 import { log } from "@/lib/server/log";
-import {
-  MAX_ATTACHMENTS,
-  MAX_ATTACHMENT_TOTAL,
-  MAX_IMAGE_BYTES,
-  MAX_PDF_BYTES,
-  attachmentKind,
-  attachmentMime,
-} from "@/lib/attachments";
-import { formatBytes } from "@/lib/format";
+import { attachmentKind, attachmentMime, checkAttachmentFiles } from "@/lib/attachments";
 import { SAMPLE_REPORTS } from "@/lib/mock/sampleReport";
 import { getRubric } from "@/lib/rubrics";
 import { buildResponseSchema, type AnalysisReport } from "@/lib/schema/report";
@@ -65,7 +57,7 @@ export async function POST(request: Request) {
     payload = analyzePayloadSchema.parse(JSON.parse(String(form.get("payload"))));
     // 문제지 첨부 (예전 화면의 단일 'image'도 받음)
     files = [...form.getAll("files"), ...form.getAll("image")].filter((v): v is File => v instanceof File && v.size > 0);
-    const problem = checkAttachments(files);
+    const problem = checkAttachmentFiles(files);
     if (problem) {
       badRequest = problem;
       payload = null;
@@ -391,22 +383,6 @@ export async function POST(request: Request) {
       send({ type: "error", code: e.code, message: e.message, detail: e.detail });
     }
   });
-}
-
-/** 문제지 첨부 검사 (문제가 있으면 안내 문구) */
-function checkAttachments(files: File[]): string | null {
-  if (files.length > MAX_ATTACHMENTS) return `문제지는 ${MAX_ATTACHMENTS}개까지 첨부할 수 있어요.`;
-  for (const f of files) {
-    const kind = attachmentKind(f);
-    if (!kind) return `'${f.name}'은(는) 첨부할 수 없는 형식이에요. 사진(JPG·PNG 등)이나 PDF만 올려 주세요.`;
-    if (kind === "image" && f.size > MAX_IMAGE_BYTES) return `'${f.name}' 사진이 너무 커요(${formatBytes(MAX_IMAGE_BYTES)} 이하).`;
-    if (kind === "pdf" && f.size > MAX_PDF_BYTES) return `'${f.name}' PDF가 너무 커요(${formatBytes(MAX_PDF_BYTES)} 이하).`;
-  }
-  const total = files.reduce((sum, f) => sum + f.size, 0);
-  if (total > MAX_ATTACHMENT_TOTAL) {
-    return `첨부한 문제지가 모두 ${formatBytes(total)}로 너무 커요(합계 ${formatBytes(MAX_ATTACHMENT_TOTAL)} 이하). 일부를 빼거나 PDF 대신 필요한 쪽만 캡처해 올려 주세요.`;
-  }
-  return null;
 }
 
 /** 여러 번 채점한 토큰 사용량 합계 (비용 계산용) */
