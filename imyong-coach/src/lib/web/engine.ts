@@ -354,11 +354,19 @@ export async function webLessonPlan(payload: LessonPlanPayload, opts: { signal: 
     } else {
       if (!keys.gemini) throw new GeminiError("NO_API_KEY", "AI가 연결되지 않았어요. 'AI 연결'에서 연결해 주세요.");
       const ai = new GoogleGenAI({ apiKey: keys.gemini });
-      const res = await ai.models.generateContent({
-        model,
-        contents: [createUserContent([{ text: user }])],
-        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema, maxOutputTokens: 16384, abortSignal: opts.signal },
-      });
+      const res = await withRetry(
+        () =>
+          ai.models.generateContent({
+            model,
+            contents: [createUserContent([{ text: user }])],
+            config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema, maxOutputTokens: 16384, abortSignal: opts.signal },
+          }),
+        {
+          signal: opts.signal,
+          retryDelay: transientRetryDelay,
+          onRetry: (attempt, ms) => opts.onStatus(`Gemini가 혼잡해 ${Math.round(ms / 1000)}초 뒤 자동으로 다시 요청합니다 (${attempt}/2)`),
+        },
+      );
       raw = parseModelJson(res.text ?? "");
       const u = res.usageMetadata;
       usage = u ? { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null } : null;
@@ -392,18 +400,27 @@ export async function webTranscribeLessonPlan(
     });
     opts.onStatus(`AI가 손글씨를 읽는 중… (${files.length}쪽, 30초~1분)`);
     const ai = new GoogleGenAI({ apiKey: keys.gemini });
-    const res = await ai.models.generateContent({
-      model,
-      contents: [createUserContent([...attachments.map((a) => createPartFromBase64(a.base64, a.mime)), { text: user }])],
-      config: {
-        systemInstruction: buildTranscribeSystem(),
-        responseMimeType: "application/json",
-        responseJsonSchema: toGeminiJsonSchema(transcribeResponseSchema),
-        mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH,
-        maxOutputTokens: 16384,
-        abortSignal: opts.signal,
+    // 서버 혼잡(5xx)·분당 한도(429)는 PC 앱처럼 잠시 뒤 자동으로 다시 요청 (키 오류·하루 한도는 바로 안내)
+    const res = await withRetry(
+      () =>
+        ai.models.generateContent({
+          model,
+          contents: [createUserContent([...attachments.map((a) => createPartFromBase64(a.base64, a.mime)), { text: user }])],
+          config: {
+            systemInstruction: buildTranscribeSystem(),
+            responseMimeType: "application/json",
+            responseJsonSchema: toGeminiJsonSchema(transcribeResponseSchema),
+            mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH,
+            maxOutputTokens: 16384,
+            abortSignal: opts.signal,
+          },
+        }),
+      {
+        signal: opts.signal,
+        retryDelay: transientRetryDelay,
+        onRetry: (attempt, ms) => opts.onStatus(`Gemini가 혼잡해 ${Math.round(ms / 1000)}초 뒤 자동으로 다시 요청합니다 (${attempt}/2)`),
       },
-    });
+    );
     const result = toTranscription(parseModelJson(res.text ?? ""));
     if (!result) throw new GeminiError("BAD_RESPONSE", "손글씨를 읽지 못했어요. 글씨가 잘 보이게(밝은 곳에서 정면으로, 종이 전체가 나오게) 다시 찍어 올려 주세요.");
     const u = res.usageMetadata;

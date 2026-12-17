@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 웹판(Vercel) 점검: 휴대폰 크기(390px)에서 OpenRouter 로그인(가짜) → 샘플 문항 → 영상 올리기 → 2단계 분석 → 리포트
-// 실제 OpenRouter·비용 없음 — 브라우저의 openrouter.ai 요청을 가로채 가짜 응답. 화면 사진은 ../docs/screenshots/web-*.png
+//   + Gemini 키(가짜)로 지도안 손글씨 사진 옮겨 적기: 오류는 기술 정보와 함께 안내, 서버 혼잡(503)은 자동으로 다시 요청
+// 실제 OpenRouter·Gemini·비용 없음 — 브라우저의 openrouter.ai·generativelanguage.googleapis.com 요청을 가로채 가짜 응답. 화면 사진은 ../docs/screenshots/web-*.png
 //   node e2e/web-smoke.mjs   (웹판을 .next-web에 빌드해 실행)
 import { execFileSync, spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -118,6 +119,85 @@ try {
   const csp = (await fetch(base)).headers.get("content-security-policy") ?? "";
   check(csp.includes("connect-src 'self'") && csp.includes("https://openrouter.ai"), "CSP limits connections to the AI providers");
   check(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
+
+  // ── 웹판 지도안 손글씨 옮겨 적기: 브라우저가 내 Gemini 키로 사진을 직접 읽음 (새 브라우저 상태에서 키 붙여 넣기부터) ──
+  {
+    const { SAMPLE_LESSON_PLAN_HANDWRITING } = await importApp("src/lib/mock/sampleLessonPlan.ts");
+    const gctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "ko-KR" });
+    const gcalls = [];
+    let scenario = "bad-request";
+    let busyLeft = 0;
+    await gctx.route("https://generativelanguage.googleapis.com/**", async (route) => {
+      const req = route.request();
+      const cors = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, GET, OPTIONS" } });
+      const pathname = new URL(req.url()).pathname;
+      if (pathname.endsWith(":generateContent")) gcalls.push(pathname);
+      const fail = (status, st, message) => route.fulfill({ status, headers: cors, body: JSON.stringify({ error: { code: status, message, status: st } }) });
+      if (scenario === "bad-request") return fail(400, "INVALID_ARGUMENT", "Request contains an invalid argument.");
+      if (busyLeft > 0) {
+        busyLeft--;
+        return fail(503, "UNAVAILABLE", "The model is overloaded. Please try again later.");
+      }
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        body: JSON.stringify({
+          candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(SAMPLE_LESSON_PLAN_HANDWRITING) }] }, finishReason: "STOP", index: 0 }],
+          usageMetadata: { promptTokenCount: 2500, candidatesTokenCount: 700, totalTokenCount: 3200 },
+        }),
+      });
+    });
+    const gpage = await gctx.newPage();
+    const gerrors = [];
+    gpage.on("pageerror", (e) => gerrors.push(String(e)));
+    await gpage.goto(`${base}/`);
+    await gpage.waitForURL("**/setup", { timeout: 30_000 });
+    await gpage.getByText("API 키 붙여넣기", { exact: true }).first().click();
+    await gpage.getByLabel("키", { exact: true }).fill("AIzaSyFAKEfakeFAKEfake1234567890abcdef");
+    await gpage.getByRole("button", { name: "저장", exact: true }).click();
+    await gpage.waitForFunction(
+      () =>
+        new Promise((res) => {
+          const r = indexedDB.open("imyong-coach-settings");
+          r.onerror = () => res(false);
+          r.onsuccess = () => {
+            try {
+              const g = r.result.transaction("kv").objectStore("kv").get("web-keys:data");
+              g.onsuccess = () => res(Boolean(g.result));
+              g.onerror = () => res(false);
+            } catch {
+              res(false);
+            }
+          };
+        }),
+      null,
+      { timeout: 30_000 },
+    );
+    await gpage.goto(`${base}/lesson-plan`);
+    await gpage.locator('input[aria-label="손글씨 답안 사진·PDF 고르기"]').setInputFiles(assets.png);
+    await gpage.locator('ul[aria-label="올린 답안 사진"] > li').first().waitFor();
+    const transcribe = () => gpage.locator('button:has-text("글로 옮겨 적기") >> visible=true').click();
+
+    // ① Gemini가 요청을 거부(400): 안내 문구 + 원인을 가릴 기술 정보(HTTP 번호)를 함께 보임
+    await transcribe();
+    const rejected = gpage.locator('[role=alert]:has-text("Gemini가 요청을 거부했습니다")');
+    await rejected.waitFor({ timeout: 30_000 });
+    check((await rejected.innerText()).includes("기술 정보: HTTP 400"), "web handwriting: error shows the technical detail (HTTP 400)");
+    check(gcalls.length === 1, `web handwriting: a rejected request is not retried (${gcalls.length} request)`);
+
+    // ② 서버 혼잡(503) 한 번: PC 앱처럼 잠시 뒤 자동으로 다시 요청해 성공
+    scenario = "busy-once";
+    busyLeft = 1;
+    const before = gcalls.length;
+    await transcribe();
+    await gpage.getByText("틀린 글자가 있을 수 있어요").first().waitFor({ timeout: 60_000 });
+    check(gcalls.length - before === 2, `web handwriting: busy (503) once → retried automatically (${gcalls.length - before} requests)`);
+    check((await gpage.inputValue("#lp-plan")).includes("1. 학습목표"), "web handwriting: transcribed text is in the plan box");
+    check((await gpage.locator('[role=alert]:has-text("Gemini가 요청을 거부했습니다")').count()) === 0, "web handwriting: the earlier error is cleared");
+    check(gerrors.length === 0, `web handwriting: no page errors ${JSON.stringify(gerrors)}`);
+    await gctx.close();
+  }
 } finally {
   await browser.close();
   app.kill();
