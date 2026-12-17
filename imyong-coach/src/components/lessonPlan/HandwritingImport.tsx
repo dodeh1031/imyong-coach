@@ -42,6 +42,8 @@ export function HandwritingImport({
   const [busy, setBusy] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 오류의 기술 정보(HTTP 번호 등) — 원인을 가릴 때 쓰도록 작게 보임 */
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [done, setDone] = useState<{ pages: number; unclear: number; warnings: string[]; truncated: boolean; mock: boolean; costUsd: number | null; inserted: "replace" | "append" } | null>(null);
@@ -62,6 +64,7 @@ export function HandwritingImport({
   async function addFiles(list: File[]) {
     setProblem(null);
     setError(null);
+    setErrorDetail(null);
     if (list.length === 0) return;
     const notes: string[] = [];
     const accepted = list.filter((f) => {
@@ -118,6 +121,7 @@ export function HandwritingImport({
     const ac = new AbortController();
     abortRef.current = ac;
     setError(null);
+    setErrorDetail(null);
     setDone(null);
     setPending(null);
     setBusy(`AI가 손글씨를 읽는 중… (${photos.length}쪽, 30초~1분)`);
@@ -134,6 +138,7 @@ export function HandwritingImport({
       }
     } catch (err) {
       setError(ac.signal.aborted ? "옮겨 적기를 취소했어요." : err instanceof GeminiClientError || err instanceof Error ? err.message : String(err));
+      setErrorDetail(!ac.signal.aborted && err instanceof GeminiClientError && err.detail ? err.detail : null);
     } finally {
       setBusy(null);
       abortRef.current = null;
@@ -242,9 +247,10 @@ export function HandwritingImport({
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
-          {error}
-        </p>
+        <div role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          <p>{error}</p>
+          {errorDetail && <p className="mt-1 break-words text-xs text-rose-700/80">기술 정보: {errorDetail}</p>}
+        </div>
       )}
 
       {pending && (
