@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useId } from "react";
-import clsx from "clsx";
+import { useEffect } from "react";
 import { Timer } from "lucide-react";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { useSessionStore } from "@/lib/store";
 import { TIME_PRESETS, loadSavedTimeLimits, saveTimeLimits } from "@/lib/timeLimits";
 
@@ -12,7 +14,6 @@ export function TimeLimitInput() {
   const t = useSessionStore((s) => s.timeLimits);
   const loaded = useSessionStore((s) => s.timeLimitsLoaded);
   const setTimeLimits = useSessionStore((s) => s.setTimeLimits);
-  const noteId = useId();
 
   // 처음 한 번: 이 컴퓨터에 기억해 둔 값 불러오기
   useEffect(() => {
@@ -43,44 +44,37 @@ export function TimeLimitInput() {
         <>
           {mode === "share" ? (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {[
-                { label: "수업설계역량 (구상형 1문항 · 5분)", prepared: 5, instant: null },
-                { label: "수업나눔 (즉답형 · 10분)", prepared: null, instant: 10 },
-              ].map((p) => {
-                const on = t.preparedMin === p.prepared && t.instantMin === p.instant;
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setTimeLimits({ preparedMin: p.prepared, instantMin: p.instant })}
-                    className={clsx(
-                      "rounded-full px-2.5 py-2 font-medium ring-1 sm:py-1 transition-colors",
-                      on ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
-                    )}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
+              <div className="flex flex-wrap gap-0.5 rounded-lg bg-slate-100 p-0.5">
+                {[
+                  { label: "수업설계역량 (구상형 1문항 · 5분)", prepared: 5, instant: null },
+                  { label: "수업나눔 (즉답형 · 10분)", prepared: null, instant: 10 },
+                ].map((p) => {
+                  const on = t.preparedMin === p.prepared && t.instantMin === p.instant;
+                  return (
+                    <ToggleButton
+                      key={p.label}
+                      label={p.label}
+                      isPressed={on}
+                      onPressedChange={() => setTimeLimits({ preparedMin: p.prepared, instantMin: p.instant })}
+                    />
+                  );
+                })}
+              </div>
               <span className="text-slate-500">경기도 공고 기준 (2026학년도~ 수업설계역량 · 2024학년도 수업나눔)</span>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <button
-                type="button"
-                aria-pressed={t.preparedMin === 4 && t.instantMin === 5}
-                onClick={() => setTimeLimits({ preparedMin: 4, instantMin: 5 })}
-                className={clsx(
-                  "rounded-full px-2.5 py-2 font-medium ring-1 sm:py-1 transition-colors",
-                  t.preparedMin === 4 && t.instantMin === 5
-                    ? "bg-indigo-600 text-white ring-indigo-600"
-                    : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
-                )}
-              >
-                평가원 10분형 (구상형 1문항 4분 · 즉답형 2문항 각 2분 30초)
-              </button>
-              <span className="text-slate-500">지역마다 달라요 (예: 경기 15분)</span>
+              <div className="rounded-lg bg-slate-100 p-0.5">
+                <ToggleButton
+                  label="평가원 10분형"
+                  isPressed={t.preparedMin === 4 && t.instantMin === 5}
+                  onPressedChange={() => setTimeLimits({ preparedMin: 4, instantMin: 5 })}
+                />
+              </div>
+              {/* 단추 글자는 줄바꿈이 안 돼 길면 휴대폰 화면이 가로로 넘치므로, 자세한 시간은 줄바꿈되는 글로 */}
+              <span className="min-w-0 flex-1 text-slate-500 basis-48">
+                구상형 1문항 4분 · 즉답형 2문항 각 2분 30초 · 지역마다 달라요 (예: 경기 15분)
+              </span>
             </div>
           )}
           <MinuteField
@@ -100,23 +94,17 @@ export function TimeLimitInput() {
         </>
       )}
 
-      <div>
-        <label htmlFor={noteId} className="mb-1 block text-xs font-medium text-slate-600">
-          시도교육청 조건 메모 <span className="font-normal text-slate-500">(선택)</span>
-        </label>
-        <textarea
-          id={noteId}
-          value={t.note}
-          onChange={(e) => setTimeLimits({ note: e.target.value })}
-          rows={2}
-          placeholder={
-            mode === "demo"
-              ? "예) 구상 60분 후 실연 20분, 판서 가능, 학생 없이 진행"
-              : "예) 구상 10분 → 구상형 3문항 답변 10분, 즉답형 1문항은 구상 없이 바로 답변"
-          }
-          className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-        />
-      </div>
+      <TextArea
+        label="시도교육청 조건 메모 (선택)"
+        value={t.note}
+        onChange={(note) => setTimeLimits({ note })}
+        rows={2}
+        placeholder={
+          mode === "demo"
+            ? "예) 구상 60분 후 실연 20분, 판서 가능, 학생 없이 진행"
+            : "예) 구상 10분 → 구상형 3문항 답변 10분, 즉답형 1문항은 구상 없이 바로 답변"
+        }
+      />
     </div>
   );
 }
@@ -134,45 +122,30 @@ function MinuteField({
   presets: readonly number[];
   onChange: (v: number | null) => void;
 }) {
-  const id = useId();
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <label htmlFor={id} className="w-36 shrink-0 text-sm text-slate-700">
-        {label}
-        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
-      </label>
-      <div className="flex items-center gap-1.5">
-        <input
-          id={id}
-          type="number"
-          inputMode="decimal"
-          min={0.5}
-          max={180}
-          step={0.5}
-          value={value ?? ""}
-          onChange={(e) => {
-            const v = e.target.value === "" ? null : Number(e.target.value);
-            onChange(v !== null && Number.isFinite(v) && v > 0 ? v : null);
-          }}
-          placeholder="-"
-          className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right text-sm tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-        />
-        <span className="text-sm text-slate-500">분</span>
-      </div>
-      <div className="flex gap-1" role="group" aria-label={`${label} 빠른 선택`}>
+    <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+      {/* 숫자 칸은 입력을 마치고 칸을 벗어나거나 Enter를 누르면 반영돼요(Astryx NumberInput). 비우면 '정하지 않음' */}
+      <NumberInput
+        label={label}
+        description={hint}
+        value={value}
+        onChange={(v) => onChange(v !== null && Number.isFinite(v) && v > 0 ? v : null)}
+        hasClear
+        min={0.01}
+        max={180}
+        step={0.5}
+        units="분"
+        placeholder="-"
+        width={160}
+      />
+      <div className="flex flex-wrap gap-0.5 rounded-lg bg-slate-100 p-0.5" role="group" aria-label={`${label} 빠른 선택`}>
         {presets.map((p) => (
-          <button
+          <ToggleButton
             key={p}
-            type="button"
-            aria-pressed={value === p}
-            onClick={() => onChange(value === p ? null : p)}
-            className={clsx(
-              "rounded-full px-2.5 py-2 text-xs font-medium ring-1 sm:py-1 transition-colors",
-              value === p ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
-            )}
-          >
-            {p}분
-          </button>
+            label={`${p}분`}
+            isPressed={value === p}
+            onPressedChange={() => onChange(value === p ? null : p)}
+          />
         ))}
       </div>
     </div>

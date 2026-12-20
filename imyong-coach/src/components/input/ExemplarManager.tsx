@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { Star, X } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { Switch } from "@astryxdesign/core/Switch";
 import { MODE_META } from "@/lib/constants";
 import { EXEMPLAR_MAX, exemplarTitle, useExemplarStore } from "@/lib/exemplars";
 import { useSessionStore } from "@/lib/store";
@@ -38,21 +40,21 @@ export function ExemplarManager() {
                     {e.kind === "segment" ? "구간 피드백" : MODE_META[mode].alternativeLabel}
                   </span>
                   <span className="min-w-0 flex-1 text-xs leading-relaxed text-slate-700">{exemplarTitle(e)}</span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    isIconOnly
+                    label={`예시 빼기: ${exemplarTitle(e)}`}
+                    icon={<X className="size-3.5" aria-hidden />}
                     onClick={() => useExemplarStore.getState().remove(mode, e.id)}
-                    aria-label={`예시 빼기: ${exemplarTitle(e)}`}
-                    className="shrink-0 rounded p-0.5 text-slate-500 hover:text-rose-600"
-                  >
-                    <X className="size-3.5" />
-                  </button>
+                  />
                 </li>
               ))}
             </ul>
-            <label className="flex items-center gap-2 text-xs text-slate-600">
-              <input type="checkbox" checked={on} onChange={(e) => useExemplarStore.getState().setOn(mode, e.target.checked)} />
-              다음 분석에 예시 사용하기
-            </label>
+            <Switch
+              label="다음 분석에 예시 사용하기"
+              value={on}
+              onChange={(checked) => useExemplarStore.getState().setOn(mode, checked)}
+            />
           </>
         )}
       </div>
