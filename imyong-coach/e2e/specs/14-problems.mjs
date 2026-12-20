@@ -76,7 +76,7 @@ export default async function run(t) {
     await page.waitForFunction(() => document.querySelectorAll("section ul > li").length >= 2);
     await page.getByRole("spinbutton", { name: "수업실연 제한 시간" }).fill("15");
     await saveButton().click();
-    const titleInput = visible('input[maxlength="60"]').first();
+    const titleInput = page.getByRole("textbox", { name: "문제 이름" }).first();
     t.ok((await titleInput.inputValue()).startsWith("초등 3~4학년군 국어"), `default title from first line: ${await titleInput.inputValue()}`);
     await titleInput.fill("국어 인사말 수업");
     await submitSave().click();
@@ -131,7 +131,7 @@ export default async function run(t) {
     await page.click("header >> text=새 분석");
     await saveButton().click();
     await visible("text=같은 문제로 보이는 지난 기록 1개도 이 문제로 묶기").waitFor();
-    await visible('input[maxlength="60"]').first().fill("수학 분수 수업");
+    await page.getByRole("textbox", { name: "문제 이름" }).first().fill("수학 분수 수업");
     await submitSave().click();
     await visible("text=지난 기록 1개도 이 문제로 묶었어요.").waitFor();
     db = await problemsInDb();
@@ -156,8 +156,8 @@ export default async function run(t) {
     // 방금 보관한 문제가 연결된 상태라 목록은 '다른 문제'로 엶
     await visible('button:has-text("다른 문제")').click();
     await visible('button[aria-label="수학 분수 수업 이름 바꾸기"]').click();
-    await visible('input[aria-label="새 문제 이름"]').fill("수학 분수 수업 B");
-    await visible('input[aria-label="새 문제 이름"]').press("Enter");
+    await page.getByRole("textbox", { name: "새 문제 이름" }).fill("수학 분수 수업 B");
+    await page.getByRole("textbox", { name: "새 문제 이름" }).press("Enter");
     await visible('li:has-text("수학 분수 수업 B")').waitFor();
     await visible('button[aria-label="수학 분수 수업 B 삭제"]').click();
     await visible("text=을(를) 보관함에서 지웠어요.").waitFor();
