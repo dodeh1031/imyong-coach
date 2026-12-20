@@ -35,7 +35,7 @@ export function getGeminiConfig() {
     model: envModel && isListed(envModel) ? envModel : DEFAULT_MODEL,
     /** .env.local에 적혀 있지만 목록에 없어 쓰지 않는 모델 (화면 안내용) */
     ignoredModel: envModel && !isListed(envModel) ? envModel : null,
-    /** 추론 깊이 (Gemini 3·4 계열): low | medium | high | xhigh. 비우면 모델 기본값 (Neon은 high) */
+    /** 추론 깊이 (Gemini 3·4 계열): low | medium | high | xhigh. 비우면 모델에 고정해 둔 값(src/lib/models.ts, 지금은 Helium만 medium), 그것도 없으면 모델 기본값 (Neon은 high) */
     thinkingLevel: THINKING_LEVELS[(process.env.GEMINI_THINKING_LEVEL ?? "").trim().toLowerCase()] ?? null,
     /** 영상 프레임당 토큰: low ≈ 64, medium ≈ 256. 15분 영상 기준 low가 토큰을 약 1/3로 줄임 */
     mediaResolution: RESOLUTIONS[resolutionKey] ?? MediaResolution.MEDIA_RESOLUTION_LOW,

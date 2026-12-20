@@ -1,5 +1,6 @@
 import { createPartFromUri, createUserContent, type GenerateContentConfig } from "@google/genai";
 import { createGeminiClient, getGeminiConfig, resolveModel } from "@/lib/gemini/server/config";
+import { thinkingConfigFor } from "@/lib/gemini/thinking";
 import { GeminiError, isMediaResolutionRejection, toGeminiError, transientRetryDelay } from "@/lib/gemini/server/errors";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
 import { parseModelJson } from "@/lib/gemini/server/normalize";
@@ -119,6 +120,8 @@ export async function POST(request: Request) {
         maxOutputTokens: 8192,
         abortSignal: signal,
         ...(model.startsWith("gemini-2") ? { temperature: 0.4 } : {}),
+        // 연습 영상은 .env.local의 GEMINI_THINKING_LEVEL을 따르지 않던 기존 동작을 그대로 두고, 모델에 고정해 둔 값만 보냄
+        ...thinkingConfigFor(model),
       };
       send({ type: "status", message: "AI가 연습 영상을 보는 중… (30초~1분)" });
       const call = async (c: GenerateContentConfig) => {

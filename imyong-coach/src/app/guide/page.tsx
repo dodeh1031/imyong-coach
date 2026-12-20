@@ -198,6 +198,7 @@ export default function GuidePage() {
       <Section icon={Coins} title="비용 아끼기">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>평소에는 <b>Hydrogen</b>, 시험 직전 점검처럼 중요할 때만 <b>Neon</b>을 쓰세요.</li>
+          <li><b>Helium</b>은 새로 나온 모델이라 &lsquo;시험 중&rsquo;으로만 넣어 뒀어요. 무료 등급 키로 되는지, 결과가 Hydrogen보다 나은지 확인되기 전에는 기본으로 쓰지 않아도 돼요.</li>
           <li><b>점수 안정화</b>는 두 번 채점이라 비용이 약 2배예요. 필요할 때만 켜세요.</li>
           <li>약한 장면은 전체를 다시 분석하지 말고 <b>구간 다시 연습</b>으로 짧게 확인하세요.</li>
           <li>입력이 그대로면 &lsquo;리포트 보기&rsquo;로 바뀌어 같은 분석을 다시 하지 않아요. 예상 비용은 분석 완료 카드와 기록 화면 아래에 나와요.</li>

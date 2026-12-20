@@ -11,6 +11,7 @@ import { z } from "zod";
 import type { CheckEvent, CheckPayload, CheckStepId, CheckStepStatus, CheckTier } from "@/lib/check/types";
 import type { GeminiErrorCode } from "@/lib/gemini/events";
 import { createGeminiClient, getGeminiConfig, resolveModel } from "@/lib/gemini/server/config";
+import { thinkingConfigFor } from "@/lib/gemini/thinking";
 import { GeminiError, isMediaResolutionRejection, toGeminiError, transientRetryDelay } from "@/lib/gemini/server/errors";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
 import { parseModelJson } from "@/lib/gemini/server/normalize";
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
     const ai = createGeminiClient({ ...config, apiKey: config.apiKey });
     const ask = async (m: string, id: CheckStepId) => {
       const res = await withRetry(
-        () => ai.models.generateContent({ model: m, contents: TEXT_PROMPT, config: { abortSignal: signal } }),
+        () => ai.models.generateContent({ model: m, contents: TEXT_PROMPT, config: { abortSignal: signal, ...thinkingConfigFor(m) } }),
         retry(id),
       );
       if (!res.text?.trim()) throw new GeminiError("BAD_RESPONSE", "AI가 빈 응답을 보냈어요. 잠시 뒤 다시 점검해 보세요.");
@@ -227,6 +228,7 @@ export async function POST(request: Request) {
         responseJsonSchema: toGeminiJsonSchema(videoAnswerSchema),
         mediaResolution: config.mediaResolution,
         abortSignal: signal,
+        ...thinkingConfigFor(model),
       };
       const call = (c: GenerateContentConfig) => withRetry(() => ai.models.generateContent({ model, contents, config: c }), retry("video"));
       let res: GenerateContentResponse;

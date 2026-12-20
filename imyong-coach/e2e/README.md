@@ -25,7 +25,7 @@ npm run e2e -- --no-build      # 빌드 확인 건너뛰기
 | --- | --- |
 | `00-unit` | 기록 합치기·삭제 표시, 세부 기준 변화 계산, 키 가림·오류 정보, 같은 문제 찾기, 모델 응답 보정 |
 | `01-guard-retry` | 다른 사이트·주소 요청 차단, 503·분당 한도 자동 재시도, 무료 등급 Neon 안내·Hydrogen 전환, 하루 한도 |
-| `02-models` | 모델 선택지(Hydrogen·Neon), `.env`의 목록에 없는 모델 무시 |
+| `02-models` | 모델 선택지(Hydrogen·Neon·Helium), Helium은 생각 수준 MEDIUM 고정·Hydrogen은 안 보냄, `.env`의 목록에 없는 모델 무시 |
 | `03-analysis-flow` | 첫 분석 대기 화면, 기다리며 자기 채점, 다음 연습에서 집중할 점, 인쇄 |
 | `04-work-protection` | 웹캠 녹화 원본 저장(저장 창·다운로드), 창 닫기 경고, 예상 비용 |
 | `05-followup-storage` | 지난 피드백 반영 확인, 영상 저장 공간 정리 |

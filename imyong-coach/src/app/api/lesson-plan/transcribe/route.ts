@@ -1,5 +1,6 @@
 import { MediaResolution, createPartFromBase64, createUserContent, type GenerateContentConfig } from "@google/genai";
 import { createGeminiClient, getGeminiConfig, resolveModel } from "@/lib/gemini/server/config";
+import { thinkingConfigFor } from "@/lib/gemini/thinking";
 import { GeminiError, toGeminiError, transientRetryDelay } from "@/lib/gemini/server/errors";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
 import { parseModelJson } from "@/lib/gemini/server/normalize";
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
         maxOutputTokens: 16384,
         abortSignal: signal,
         ...(model.startsWith("gemini-2") ? { temperature: 0.1 } : {}),
-        ...(config.thinkingLevel && !model.startsWith("gemini-2") ? { thinkingConfig: { thinkingLevel: config.thinkingLevel } } : {}),
+        ...thinkingConfigFor(model, config.thinkingLevel),
       };
       send({ type: "status", message: `AI가 손글씨를 읽는 중… (${files.length}쪽, 30초~1분)` });
       const response = await withRetry(

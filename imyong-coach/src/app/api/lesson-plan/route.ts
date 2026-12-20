@@ -1,5 +1,6 @@
 import { createUserContent, type GenerateContentConfig } from "@google/genai";
 import { createGeminiClient, getGeminiConfig, resolveModel } from "@/lib/gemini/server/config";
+import { thinkingConfigFor } from "@/lib/gemini/thinking";
 import { GeminiError, toGeminiError, transientRetryDelay } from "@/lib/gemini/server/errors";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
 import { parseModelJson } from "@/lib/gemini/server/normalize";
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
           maxOutputTokens: 16384,
           abortSignal: signal,
           ...(model.startsWith("gemini-2") ? { temperature: 0.4 } : {}),
-          ...(config.thinkingLevel && !model.startsWith("gemini-2") ? { thinkingConfig: { thinkingLevel: config.thinkingLevel } } : {}),
+          ...thinkingConfigFor(model, config.thinkingLevel),
         };
         send({ type: "status", message: "AI가 과정안을 읽는 중… (30초~1분)" });
         const response = await withRetry(() => ai.models.generateContent({ model, contents: [createUserContent([{ text: user }])], config: cfg }), {
