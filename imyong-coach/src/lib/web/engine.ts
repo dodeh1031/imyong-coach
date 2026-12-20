@@ -18,6 +18,8 @@ import { toGeminiJsonSchema } from "@/lib/gemini/server/schema";
 import { withRetry } from "@/lib/gemini/server/util";
 import { MODEL_OPTIONS } from "@/lib/models";
 import { thinkingConfigFor } from "@/lib/gemini/thinking";
+import { callWithMediaResolutionFallback } from "@/lib/gemini/mediaResolution";
+import { toTokenUsage } from "@/lib/gemini/usage";
 import { buildLessonPlanSystem, buildLessonPlanUser, lessonPlanJudgeAddendum } from "@/lib/lessonPlan/prompt";
 import { toLessonPlanResult } from "@/lib/lessonPlan/normalize";
 import { lessonPlanResultSchema, type LessonPlanMeta, type LessonPlanPayload, type LessonPlanResult } from "@/lib/lessonPlan/types";
@@ -195,23 +197,23 @@ export async function webAnalyze(
     if (engine === "gemini") {
       if (!ai || local) throw new GeminiError("NO_API_KEY", "Gemini로 분석하려면 'AI 연결'에서 Gemini 키를 넣어 주세요.");
       opts.onStatus("AI가 영상을 보고 채점하는 중… (영상 길이에 따라 1~5분)");
-      const stream = await withRetry(
-        () =>
-          ai.models.generateContentStream({
-            model,
-            contents: [createUserContent([createPartFromUri(payload.file.uri, payload.file.mimeType), ...attachments.map((a) => createPartFromBase64(a.base64, a.mime)), { text: userPrompt }])],
-            config: {
-              systemInstruction: system,
-              responseMimeType: "application/json",
-              responseJsonSchema: toGeminiJsonSchema(buildResponseSchema(getRubric(payload.mode), previous?.items.map((p) => p.id) ?? [])),
-              mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW,
-              maxOutputTokens: 65536,
-              abortSignal: opts.signal,
-              ...thinkingConfigFor(model),
-            },
-          }),
-        retry,
-      );
+      const contents = [createUserContent([createPartFromUri(payload.file.uri, payload.file.mimeType), ...attachments.map((a) => createPartFromBase64(a.base64, a.mime)), { text: userPrompt }])];
+      const config = {
+        systemInstruction: system,
+        responseMimeType: "application/json",
+        responseJsonSchema: toGeminiJsonSchema(buildResponseSchema(getRubric(payload.mode), previous?.items.map((p) => p.id) ?? [])),
+        mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW,
+        maxOutputTokens: 65536,
+        abortSignal: opts.signal,
+        ...thinkingConfigFor(model),
+      };
+      // 모델이 영상 해상도 설정을 거부하면 그 설정만 빼고 한 번 더 요청 (PC판과 같음, 뺐으면 완료 카드에 알림)
+      let mediaResolutionDropped = false;
+      const stream = await withRetry(async () => {
+        const { value, dropped } = await callWithMediaResolutionFallback(config, (c) => ai.models.generateContentStream({ model, contents, config: c }));
+        if (dropped) mediaResolutionDropped = true;
+        return value;
+      }, retry);
       let text = "";
       let usage: TokenUsage | null = null;
       for await (const chunk of stream) {
@@ -220,11 +222,11 @@ export async function webAnalyze(
           opts.onProgress(text.length);
         }
         const u = chunk.usageMetadata;
-        if (u) usage = { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null };
+        if (u) usage = toTokenUsage(u);
       }
       if (!text.trim()) throw new GeminiError("BAD_RESPONSE", "AI가 빈 응답을 보냈어요. 다시 시도해 주세요.");
       const report = toReport(parseModelJson(text), payload.mode, payload.durationSec, previous);
-      return { report, meta: { model, engine: "gemini", paidBy: "own-key", promptVersion: PROMPT_VERSION, mock: false, elapsedMs: Date.now() - started, usage, schemaFallback: false } };
+      return { report, meta: { model, engine: "gemini", paidBy: "own-key", promptVersion: PROMPT_VERSION, mock: false, elapsedMs: Date.now() - started, usage, schemaFallback: false, ...(mediaResolutionDropped ? { mediaResolutionDropped: true } : {}) } };
     }
 
     // 2단계: ① 영상 인식(Gemini 키 또는 OpenRouter의 영상 모델) → ② 고른 엔진이 채점
@@ -305,7 +307,7 @@ export async function webPractice(payload: PracticePayload, opts: { signal: Abor
       });
       raw = parseModelJson(res.text ?? "");
       const u = res.usageMetadata;
-      usage = u ? { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null } : null;
+      usage = toTokenUsage(u);
     } else if (keys.openrouter && local) {
       used = pickPerceptionModel(await openRouterModels()) ?? "";
       if (!used) throw new GeminiError("SERVER_BUSY", "OpenRouter에서 영상을 읽을 모델을 찾지 못했어요.");
@@ -371,7 +373,7 @@ export async function webLessonPlan(payload: LessonPlanPayload, opts: { signal: 
       );
       raw = parseModelJson(res.text ?? "");
       const u = res.usageMetadata;
-      usage = u ? { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null } : null;
+      usage = toTokenUsage(u);
     }
     const result = toLessonPlanResult(raw);
     if (!result) throw new GeminiError("BAD_RESPONSE", "AI 응답 형식이 맞지 않아요. 다시 시도해 주세요.");
@@ -427,7 +429,7 @@ export async function webTranscribeLessonPlan(
     const result = toTranscription(parseModelJson(res.text ?? ""));
     if (!result) throw new GeminiError("BAD_RESPONSE", "손글씨를 읽지 못했어요. 글씨가 잘 보이게(밝은 곳에서 정면으로, 종이 전체가 나오게) 다시 찍어 올려 주세요.");
     const u = res.usageMetadata;
-    const usage = u ? { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null } : null;
+    const usage = toTokenUsage(u);
     return { result, meta: { model, mock: false, elapsedMs: Date.now() - started, usage } };
   } catch (err) {
     throw asClientError(err, model);

@@ -75,6 +75,8 @@ export interface AnalysisMeta {
   schemaFallback: boolean;
   /** 점수 안정화로 채점한 횟수 (켜지 않았으면 없음) */
   runs?: number;
+  /** 모델이 영상 해상도 낮추기 설정을 거부해 기본 해상도로 분석한 경우 (영상 토큰·비용이 늘 수 있음) */
+  mediaResolutionDropped?: boolean;
   /** 지시문 버전 (src/lib/gemini/server/prompt.ts의 PROMPT_VERSION, 예전 기록에는 없음) */
   promptVersion?: string;
   /** 채점 엔진 (없으면 gemini — 예전 기록) */

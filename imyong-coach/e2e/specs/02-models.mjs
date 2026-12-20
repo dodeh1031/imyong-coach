@@ -37,5 +37,9 @@ export default async function run(t) {
   const log2 = await t.fake.log();
   t.ok(log2.at(-1).model === "gemini-helium", "request used Helium");
   t.ok(log2.at(-1).payload.generationConfig?.thinkingConfig?.thinkingLevel === "MEDIUM", `Helium: thinking level fixed to MEDIUM ${JSON.stringify(log2.at(-1).payload.generationConfig?.thinkingConfig)}`);
+  // 가짜 Helium은 합계가 입력+출력+추론보다 120,000 큼 → 입력으로 계산하면 $0.36(입력 칸만 보면 $0.18)
+  const heliumCard = await page.locator("text=AI 분석 완료").first().locator("xpath=ancestor::*[contains(., '예상 비용')][1]").innerText();
+  t.ok(heliumCard.includes("예상 비용 약 $0.36"), `Helium cost counts the tokens missing from the input field: ${(heliumCard.match(/예상 비용[^\n·]*/) || [""])[0]}`);
+  t.ok((await page.locator("text=기본 해상도로 분석했어요").count()) === 0, "no resolution notice on a normal run");
   t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
 }

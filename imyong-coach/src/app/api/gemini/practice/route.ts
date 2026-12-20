@@ -1,6 +1,7 @@
 import { createPartFromUri, createUserContent, type GenerateContentConfig } from "@google/genai";
 import { createGeminiClient, getGeminiConfig, resolveModel } from "@/lib/gemini/server/config";
 import { thinkingConfigFor } from "@/lib/gemini/thinking";
+import { toTokenUsage } from "@/lib/gemini/usage";
 import { GeminiError, isMediaResolutionRejection, toGeminiError, transientRetryDelay } from "@/lib/gemini/server/errors";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
 import { parseModelJson } from "@/lib/gemini/server/normalize";
@@ -143,9 +144,7 @@ export async function POST(request: Request) {
       const text = response.text ?? "";
       if (!text.trim()) throw new GeminiError("BAD_RESPONSE", "AI가 빈 응답을 보냈습니다. 다시 시도해 주세요.");
       const u = response.usageMetadata;
-      const usage = u
-        ? { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null }
-        : null;
+      const usage = toTokenUsage(u);
       const result = toResult(parseModelJson(text));
       ticket?.finish({ ok: true, model, usage });
       send({
