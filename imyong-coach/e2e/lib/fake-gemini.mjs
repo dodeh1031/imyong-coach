@@ -279,7 +279,8 @@ export async function startFakeGemini(port) {
         const last = i === n - 1;
         const chunk = {
           candidates: [{ content: { role: "model", parts: [{ text: piece }] }, index: 0, ...(last ? { finishReason: "STOP" } : {}) }],
-          ...(last ? { usageMetadata: { promptTokenCount: 88123, candidatesTokenCount: 4210, thoughtsTokenCount: 2050, totalTokenCount: 94383 } } : {}),
+          // Helium은 실제로 합계가 입력+출력+추론보다 크게 옴(영상 토큰이 입력 칸에 안 잡힘) → 가짜도 같게 흉내
+          ...(last ? { usageMetadata: { promptTokenCount: 88123, candidatesTokenCount: 4210, thoughtsTokenCount: 2050, totalTokenCount: 94383 + (model === "gemini-helium" ? 120000 : 0) } } : {}),
           modelVersion: model,
         };
         res.write(`data: ${JSON.stringify(chunk)}\r\n\r\n`);

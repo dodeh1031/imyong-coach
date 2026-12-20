@@ -12,6 +12,7 @@ import type { CheckEvent, CheckPayload, CheckStepId, CheckStepStatus, CheckTier 
 import type { GeminiErrorCode } from "@/lib/gemini/events";
 import { createGeminiClient, getGeminiConfig, resolveModel } from "@/lib/gemini/server/config";
 import { thinkingConfigFor } from "@/lib/gemini/thinking";
+import { toTokenUsage } from "@/lib/gemini/usage";
 import { GeminiError, isMediaResolutionRejection, toGeminiError, transientRetryDelay } from "@/lib/gemini/server/errors";
 import { ndjsonResponse } from "@/lib/gemini/server/ndjson";
 import { parseModelJson } from "@/lib/gemini/server/normalize";
@@ -83,12 +84,7 @@ export async function POST(request: Request) {
     };
     const addUsage = (m: string, res: GenerateContentResponse) => {
       const u = res.usageMetadata;
-      const c = estimateCostUsd(
-        m,
-        u
-          ? { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null }
-          : null,
-      );
+      const c = estimateCostUsd(m, toTokenUsage(u));
       if (c !== null) {
         cost += c;
         costKnown = true;

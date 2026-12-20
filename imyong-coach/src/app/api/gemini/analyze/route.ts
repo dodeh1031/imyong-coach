@@ -10,9 +10,10 @@ import {
 import { analyzePayloadSchema, type AnalyzeEvent, type AnalyzePayload, type TokenUsage } from "@/lib/gemini/events";
 import { createGeminiClient, getGeminiConfig, resolveModel } from "@/lib/gemini/server/config";
 import { thinkingConfigFor } from "@/lib/gemini/thinking";
+import { callWithMediaResolutionFallback } from "@/lib/gemini/mediaResolution";
+import { toTokenUsage } from "@/lib/gemini/usage";
 import {
   GeminiError,
-  isMediaResolutionRejection,
   isSchemaRejection,
   toGeminiError,
   transientRetryDelay,
@@ -255,17 +256,16 @@ export async function POST(request: Request) {
           return result;
         });
       let schemaFallback = false;
-      /** 모델이 영상 해상도 설정을 거부하면 그 설정만 빼고 한 번 더 요청 */
+      let mediaResolutionDropped = false;
+      /** 모델이 영상 해상도 설정을 거부하면 그 설정만 빼고 한 번 더 요청 (뺐으면 완료 카드에 알림) */
       const openStream = async (cfg: GenerateContentConfig) => {
-        try {
-          return await ai.models.generateContentStream({ ...baseRequest, config: cfg });
-        } catch (err) {
-          if (!cfg.mediaResolution || !isMediaResolutionRejection(err)) throw err;
-          console.warn("[api/gemini/analyze] mediaResolution rejected, retrying without it:", err);
-          const { mediaResolution: _drop, ...rest } = cfg;
-          void _drop;
-          return await ai.models.generateContentStream({ ...baseRequest, config: rest });
-        }
+        const { value, dropped } = await callWithMediaResolutionFallback(
+          cfg,
+          (c) => ai.models.generateContentStream({ ...baseRequest, config: c }),
+          (err) => console.warn("[api/gemini/analyze] mediaResolution rejected, retrying without it:", err),
+        );
+        if (dropped) mediaResolutionDropped = true;
+        return value;
       };
 
       // 진행률: 채점을 두 번 하면 두 결과의 평균 글자 수
@@ -365,6 +365,7 @@ export async function POST(request: Request) {
           elapsedMs: Date.now() - started,
           usage,
           schemaFallback,
+          ...(mediaResolutionDropped ? { mediaResolutionDropped: true } : {}),
           ...(repeat === 2 ? { runs } : {}),
         },
       });
@@ -393,13 +394,7 @@ function sumUsage(list: (TokenUsage | null)[]): TokenUsage | null {
 }
 
 function toUsage(u: GenerateContentResponseUsageMetadata | undefined): TokenUsage | null {
-  if (!u) return null;
-  return {
-    prompt: u.promptTokenCount ?? null,
-    output: u.candidatesTokenCount ?? null,
-    thoughts: u.thoughtsTokenCount ?? null,
-    total: u.totalTokenCount ?? null,
-  };
+  return toTokenUsage(u);
 }
 
 /** GEMINI_MOCK=1: API 호출 없이 샘플 리포트를 같은 검증 경로로 돌려줌 (화면 흐름 테스트용) */

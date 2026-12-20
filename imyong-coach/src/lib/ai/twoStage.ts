@@ -3,6 +3,7 @@ import { createPartFromUri, createUserContent, type GenerateContentConfig, type 
 import { z } from "zod";
 import type { AnalysisMeta, TokenUsage } from "@/lib/gemini/events";
 import { GeminiError, isMediaResolutionRejection, transientRetryDelay } from "@/lib/gemini/server/errors";
+import { toTokenUsage } from "@/lib/gemini/usage";
 import { parseModelJson, toReport } from "@/lib/gemini/server/normalize";
 import { buildJudgeAddendum, buildPerceptionInstruction } from "@/lib/gemini/server/prompt";
 import { toGeminiJsonSchema } from "@/lib/gemini/server/schema";
@@ -75,7 +76,7 @@ export async function perceive(opts: {
   const u = res.usageMetadata;
   return {
     perception: parsed.data,
-    usage: u ? { prompt: u.promptTokenCount ?? null, output: u.candidatesTokenCount ?? null, thoughts: u.thoughtsTokenCount ?? null, total: u.totalTokenCount ?? null } : null,
+    usage: toTokenUsage(u),
   };
 }
 
