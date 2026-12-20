@@ -15,7 +15,7 @@ export default async function run(t) {
   t.ok((await toggle.innerText()).includes("연결 점검 전"), "chip: connection not checked yet");
   const models = page.getByRole("radiogroup", { name: "분석 모델 선택" });
   await models.waitFor();
-  t.ok((await models.getByRole("radio").count()) === 2 && (await models.isVisible()), "model choice stays visible");
+  t.ok((await models.getByRole("radio").count()) === 3 && (await models.isVisible()), "model choice stays visible");
   await page.locator('section:has(h2:text("평가 모드"))').screenshot({ path: t.shot("step1-collapsed.png") });
   await openAdvanced(page);
 
