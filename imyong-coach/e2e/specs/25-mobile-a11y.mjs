@@ -1,6 +1,6 @@
 // 휴대폰 화면·접근성: 가로 넘침 없음 · 누를 곳 크기 · 읽기용 이름 · 글자 크기·대비 · '동작 줄이기'
 // 화면을 고치다가 휴대폰에서 다시 작아지거나, 연한 글자가 늘어나는 것을 막는 점검입니다.
-import { chooseCard } from "../lib/app.mjs";
+import { chooseCard, problemPicker } from "../lib/app.mjs";
 export const title = "휴대폰 화면 · 접근성(크기·이름·글자 대비·동작 줄이기)";
 
 const PAGES = ["/", "/report", "/exam", "/history", "/practice", "/guide"];
@@ -93,6 +93,13 @@ function scanContrast() {
 const PHONE_W = 390;
 const widenedBy = (page) => page.evaluate((w) => Math.max(0, window.innerWidth - w, document.documentElement.scrollWidth - w), PHONE_W);
 
+// 입력 화면에서 문제를 하나 보관해 둠(실전 모드 준비 화면의 '문제' 칸·시간 칸이 나타나게)
+async function storeProblem(page, name) {
+  await page.getByRole("textbox", { name: "문제 이름" }).fill(name);
+  await page.locator("form button[type=submit]").filter({ hasText: "보관하기" }).first().click();
+  await page.getByText(/저장했어요/).first().waitFor();
+}
+
 export default async function run(t) {
   t.step("1. 휴대폰 너비(390px): 가로 넘침 없음 · 누르기 쉬운 크기 · 이름 · 글자 크기");
   {
@@ -113,6 +120,10 @@ export default async function run(t) {
     await page.waitForLoadState("networkidle");
     for (const [name, label] of [[/^심층면접/, "심층면접"], [/^수업실연/, "수업실연"], [/^수업나눔/, "수업나눔"]]) {
       await chooseCard(page, name);
+      // 값이 들어 있어야 숫자 칸 안의 지우기(×) 단추가 나타나므로 하나 채워 둠
+      const first = page.getByRole("spinbutton").first();
+      await first.fill("5");
+      await first.press("Enter");
       await page.waitForTimeout(300);
       const r = await page.evaluate(scanLayout);
       t.ok(!r.overflowX, `/ (${label}): no horizontal scroll`);
@@ -131,6 +142,27 @@ export default async function run(t) {
     t.ok((await widenedBy(page)) === 0, `problem save form open: screen not widened (${await widenedBy(page)}px)`);
     t.ok(r.small.length === 0, `problem save form open: tap targets at least 32px ${JSON.stringify(r.small)}`);
     t.ok(r.unnamed.length === 0, `problem save form open: every control has a name ${JSON.stringify(r.unnamed)}`);
+    // 실전 모드 준비 화면: 문제를 보관해 두면 시험 유형마다 시간 칸·문제 고르기·스위치가 나타나므로 유형별로, 문제 목록을 연 모습까지 확인
+    await storeProblem(page, "휴대폰 확인 문제");
+    await page.goto(`${t.base}/exam`);
+    await page.waitForLoadState("networkidle");
+    await chooseCard(page, /^수업나눔/); // 문제는 수업나눔으로 보관했고, 새로 열면 기본 유형(수업실연)부터 시작하므로
+    await problemPicker(page).waitFor();
+    for (const [name, label] of [[/^수업나눔/, "수업나눔"], [/^수업실연/, "수업실연"], [/^심층면접/, "심층면접"]]) {
+      await chooseCard(page, name);
+      await page.waitForTimeout(300);
+      r = await page.evaluate(scanLayout);
+      t.ok(!r.overflowX, `/exam (${label}): no horizontal scroll`);
+      t.ok((await widenedBy(page)) === 0, `/exam (${label}): screen not widened by content (${await widenedBy(page)}px)`);
+      t.ok(r.small.length === 0, `/exam (${label}): tap targets at least 32px ${JSON.stringify(r.small)}`);
+      t.ok(r.unnamed.length === 0, `/exam (${label}): every control has a name ${JSON.stringify(r.unnamed)}`);
+    }
+    await chooseCard(page, /^수업나눔/);
+    await problemPicker(page).click();
+    await page.getByRole("option").first().waitFor();
+    r = await page.evaluate(scanLayout);
+    t.ok((await widenedBy(page)) === 0, `/exam problem list open: screen not widened (${await widenedBy(page)}px)`);
+    t.ok(r.small.length === 0, `/exam problem list open: tap targets at least 32px ${JSON.stringify(r.small)}`);
     t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   }
 
@@ -149,6 +181,16 @@ export default async function run(t) {
       const bad = await page.evaluate(scanContrast);
       t.ok(bad.length === 0, `${path}: text contrast ${JSON.stringify(bad)}`);
     }
+    // 실전 모드 준비 화면(문제를 보관해 둔 상태: 문제 칸·시간 칸·스위치가 모두 보임)
+    await page.goto(`${t.base}/`);
+    await page.fill("#prompt-text", "글자 대비 확인용 문제 글");
+    await page.getByRole("button", { name: "이 문제 보관하기" }).click();
+    await storeProblem(page, "글자 대비 확인 문제");
+    await page.goto(`${t.base}/exam`);
+    await page.waitForLoadState("networkidle");
+    await problemPicker(page).waitFor();
+    const badExam = await page.evaluate(scanContrast);
+    t.ok(badExam.length === 0, `/exam (문제 보관 후): text contrast ${JSON.stringify(badExam)}`);
     t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   }
 

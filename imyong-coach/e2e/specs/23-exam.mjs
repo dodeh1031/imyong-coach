@@ -1,6 +1,6 @@
 // 실전 모드: 빈 보관함 안내 · 수업실연(구상 타이머 → 자동 녹화 → 자동 종료 → 분석·기록 연결)
 //           · 심층면접(즉답형 숨김 → 녹화 중 자동 제시) · 즉답형 버튼 · 그만두기 · 휴대폰 너비
-import { localRecords, chooseCard } from "../lib/app.mjs";
+import { localRecords, chooseCard, pickProblem, problemPicker } from "../lib/app.mjs";
 
 export const title = "실전 모드";
 
@@ -66,7 +66,7 @@ export default async function run(t) {
   await page.click("header >> text=실전 모드");
   await page.waitForURL("**/exam");
   await chooseCard(page, "수업실연");
-  t.ok((await visible("select").inputValue()) === "__random", "random pick by default");
+  t.ok((await problemPicker(page).innerText()).includes("무작위로 뽑기"), "random pick by default");
   await spin("구상 시간").fill("0.05");
   await spin("수업실연 시간").fill("0.15");
   await page.screenshot({ path: t.shot("setup.png"), fullPage: true });
@@ -103,7 +103,7 @@ export default async function run(t) {
   await page.click("header >> text=실전 모드");
   await visible('button:has-text("다른 문제로 다시 하기")').click();
   await chooseCard(page, "심층면접");
-  await visible("select").selectOption({ label: "협력·학부모" });
+  await pickProblem(page, "협력·학부모");
   await spin("구상 시간").fill("0.05");
   await spin("구상형 답변").fill("0.1");
   await spin("즉답형 답변").fill("0.1");
@@ -143,7 +143,7 @@ export default async function run(t) {
   t.step("7. 즉답형 버튼 · 직접 종료 · 그만두기");
   await page.click("header >> text=실전 모드");
   await visible('button:has-text("다른 문제로 다시 하기")').click();
-  await visible("select").selectOption({ label: "협력·학부모" });
+  await pickProblem(page, "협력·학부모");
   await spin("구상형 답변").fill("");
   await visible('button:has-text("실전 시작")').click();
   await visible('button:has-text("그만두기")').first().click();
