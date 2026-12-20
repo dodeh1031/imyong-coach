@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } fro
 import clsx from "clsx";
 import { Bell, FileText, LoaderCircle, NotebookPen, Square, Timer, Volume2, X } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
+import { TextArea } from "@astryxdesign/core/TextArea";
 import { useBeforeUnload } from "@/components/layout/UnloadGuard";
 import { ExamDone, type ExamResult } from "@/components/exam/ExamDone";
 import { ExamSetup, type ExamSetupResult } from "@/components/exam/ExamSetup";
@@ -677,16 +678,13 @@ function ProblemView({ run }: { run: Run }) {
 function MemoBox({ memo, onChange }: { memo: string; onChange: (v: string) => void }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <label htmlFor="exam-memo" className="flex items-center gap-1.5 font-semibold">
-        <NotebookPen className="size-4 text-indigo-600" aria-hidden /> 구상 메모
-      </label>
-      <p className="mt-1 text-xs text-slate-500">녹화하는 동안에도 옆에 보여요. 저장되지는 않아요.</p>
-      <textarea
+      <TextArea
         id="exam-memo"
+        label="구상 메모"
+        description="녹화하는 동안에도 옆에 보여요. 저장되지는 않아요."
         value={memo}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
         rows={14}
-        className="mt-2 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm leading-relaxed focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
         placeholder={"도입: 인사 · 전시 학습 상기 · 동기 유발…\n전개: 활동 1 …\n정리: …"}
       />
     </section>

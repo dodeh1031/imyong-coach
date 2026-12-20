@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Archive, CornerDownRight, Play, Shuffle } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { SelectableCard } from "@astryxdesign/core/SelectableCard";
 import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Switch } from "@astryxdesign/core/Switch";
 import { ToggleButton, ToggleButtonGroup } from "@astryxdesign/core/ToggleButton";
+import { TAP_32_BUTTONS } from "@/components/ui/tapTarget";
 import { MODE_META } from "@/lib/constants";
 import { PLAN_PRESETS, initialTimes, loadExamPrefs, recordLimitSec, type ExamTimes } from "@/lib/exam";
 import { useProblemsStore } from "@/lib/problems/store";
@@ -38,6 +42,7 @@ function NumberField({
   presets,
   max,
   hint,
+  isClearable = true,
 }: {
   label: string;
   value: number | null;
@@ -45,27 +50,16 @@ function NumberField({
   presets?: number[];
   max: number;
   hint?: string;
+  /** false: 비울 수 없는 칸(구상 시간) — 지우기(×) 단추를 숨김 */
+  isClearable?: boolean;
 }) {
-  const id = useId();
+  // 숫자 칸은 입력을 마치고 칸을 벗어나거나 Enter를 누르면 반영돼요(Astryx NumberInput). 비우면 '정하지 않음'
+  const common = { label, value, min: 0.01, max, step: 0.5, units: "분", placeholder: "-", width: 160, controlClassName: TAP_32_BUTTONS } as const;
+  const clean = (v: number | null) => (v !== null && Number.isFinite(v) && v > 0 ? Math.min(max, v) : null);
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700">
-        {label}
-      </label>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <input
-          id={id}
-          type="number"
-          min={1}
-          max={max}
-          value={value ?? ""}
-          onChange={(e) => {
-            const n = Number(e.target.value);
-            onChange(e.target.value === "" || !Number.isFinite(n) || n <= 0 ? null : Math.min(max, n));
-          }}
-          className="w-20 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-        />
-        <span className="text-sm text-slate-500">분</span>
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+        {isClearable ? <NumberInput {...common} hasClear onChange={(v) => onChange(clean(v))} /> : <NumberInput {...common} onChange={(v) => onChange(clean(v))} />}
         {presets && (
           <ToggleButtonGroup
             label={`${label} 빠르게 고르기`}
@@ -106,7 +100,6 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
   }
   const [autoStop, setAutoStop] = useState(prefs.autoStop);
   const [readAloud, setReadAloud] = useState(prefs.readAloud);
-  const selectId = useId();
 
   useEffect(() => {
     void useProblemsStore.getState().load();
@@ -190,9 +183,6 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
       )}
 
       <div className="space-y-1.5">
-        <label htmlFor={selectId} className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
-          <Archive className="size-4 text-indigo-600" aria-hidden /> 문제
-        </label>
         {status !== "ready" && status !== "error" ? (
           <p className="text-sm text-slate-500">문제 보관함을 불러오는 중…</p>
         ) : list.length === 0 && !inputOk ? (
@@ -205,20 +195,21 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
           </p>
         ) : (
           <>
-            <select
-              id={selectId}
-              value={value}
-              onChange={(e) => changePick(e.target.value)}
-              className="w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            >
-              {list.length > 0 && <option value={RANDOM}>무작위로 뽑기 (보관함 {list.length}문제 중)</option>}
-              {inputOk && <option value={INPUT}>새 분석 화면에 입력한 문제</option>}
-              {list.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
+            <div className="max-w-md">
+              <Selector
+                label="문제"
+                startIcon={<Archive className="size-4 text-indigo-600" aria-hidden />}
+                value={value}
+                onChange={changePick}
+                options={[
+                  ...(list.length > 0 ? [{ value: RANDOM, label: `무작위로 뽑기 (보관함 ${list.length}문제 중)` }] : []),
+                  ...(inputOk ? [{ value: INPUT, label: "새 분석 화면에 입력한 문제" }] : []),
+                  ...list.map((p) => ({ value: p.id, label: p.title })),
+                ]}
+                width="100%"
+                controlClassName={TAP_32_BUTTONS}
+              />
+            </div>
             <p className="flex items-center gap-1 text-xs text-slate-500">
               {value === RANDOM ? (
                 <>
@@ -274,6 +265,7 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
           onChange={(v) => setTimes((t) => ({ ...t, planMin: v ?? t.planMin }))}
           presets={PLAN_PRESETS[mode]}
           max={180}
+          isClearable={false}
           hint={mode === "demo" ? "문제지를 보며 수업을 구상하는 시간" : "구상형 문항을 보고 답을 준비하는 시간"}
         />
         {mode === "demo" ? (
@@ -301,29 +293,24 @@ export function ExamSetup({ onStart, busy, error }: { onStart: (r: ExamSetupResu
       )}
 
       {mode !== "demo" && (
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} className="mt-0.5 size-4 accent-indigo-600" />
-          <span>
-            <span className="font-medium text-slate-700">즉답형 문항을 소리로 읽어 주기</span>
-            <span className="block text-xs text-slate-500">
-              면접관처럼 이 컴퓨터의 한국어 음성으로 읽어 줘요(비용 없음). 읽는 몇 초 동안은 녹화 소리만 잠깐 꺼서, AI가 읽어 준 목소리를 내
-              답변으로 착각하지 않게 해요.
-            </span>
-          </span>
-        </label>
+        <Switch
+          label="즉답형 문항을 소리로 읽어 주기"
+          description="면접관처럼 이 컴퓨터의 한국어 음성으로 읽어 줘요(비용 없음). 읽는 몇 초 동안은 녹화 소리만 잠깐 꺼서, AI가 읽어 준 목소리를 내 답변으로 착각하지 않게 해요."
+          value={readAloud}
+          onChange={setReadAloud}
+        />
       )}
 
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" checked={autoStop} onChange={(e) => setAutoStop(e.target.checked)} className="mt-0.5 size-4 accent-indigo-600" />
-        <span>
-          <span className="font-medium text-slate-700">제한 시간이 되면 녹화 자동 종료</span>
-          <span className="block text-xs text-slate-500">
-            {limit.sec
-              ? `${koreanDuration(limit.sec)}에 끝나요${limit.capped ? " (분석할 수 있는 최대 길이 15분으로 맞춤)" : ""}. 끄면 시간이 넘어도 계속 녹화하고 초과 시간을 보여 줘요.`
-              : "답변 시간을 넣으면 그 시간에 끝나요. 없으면 직접 종료하세요(최대 15분)."}
-          </span>
-        </span>
-      </label>
+      <Switch
+        label="제한 시간이 되면 녹화 자동 종료"
+        description={
+          limit.sec
+            ? `${koreanDuration(limit.sec)}에 끝나요${limit.capped ? " (분석할 수 있는 최대 길이 15분으로 맞춤)" : ""}. 끄면 시간이 넘어도 계속 녹화하고 초과 시간을 보여 줘요.`
+            : "답변 시간을 넣으면 그 시간에 끝나요. 없으면 직접 종료하세요(최대 15분)."
+        }
+        value={autoStop}
+        onChange={setAutoStop}
+      />
 
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
         시작하면 카메라·마이크 권한을 먼저 확인해요.{" "}

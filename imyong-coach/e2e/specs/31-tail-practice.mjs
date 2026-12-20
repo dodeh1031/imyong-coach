@@ -1,6 +1,6 @@
 // 꼬리 질문 실전 연습: 리포트의 꼬리 질문 → 실전 모드(구상 없이 바로 5초 뒤 녹화 · 질문이 바로 나오고 소리로 읽음)
 //                      → 분석에 앞 문항·꼬리 질문이 들어감 · 여러 개 이어서 연습 · 다른 문제를 고르면 평소대로
-import { chooseCard } from "../lib/app.mjs";
+import { chooseCard, problemPicker } from "../lib/app.mjs";
 
 export const title = "꼬리 질문 실전 연습";
 
@@ -54,7 +54,7 @@ export default async function run(t) {
   await visible('button:has-text("이 질문으로 즉답 연습 (2분)")').first().click();
   await page.waitForURL("**/exam");
   await visible("text=꼬리 질문 연습").first().waitFor();
-  t.ok((await visible("select").inputValue()) === "__input", "the problem is the one just loaded (not a random pick)");
+  t.ok((await problemPicker(page).innerText()).includes("새 분석 화면에 입력한 문제"), "the problem is the one just loaded (not a random pick)");
   t.ok((await spin("꼬리 질문 답변 시간").inputValue()) === "2", "answer time is 2 minutes");
   t.ok((await page.getByRole("spinbutton", { name: "구상 시간" }).count()) === 0, "no 구상 time field");
   t.ok((await visible("text=구상 시간 없이 시작해요").count()) === 1, "notice: starts without planning");

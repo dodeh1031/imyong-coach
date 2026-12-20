@@ -5,6 +5,7 @@ import { Timer } from "lucide-react";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { TAP_32_BUTTONS } from "@/components/ui/tapTarget";
 import { useSessionStore } from "@/lib/store";
 import { TIME_PRESETS, loadSavedTimeLimits, saveTimeLimits } from "@/lib/timeLimits";
 
@@ -137,6 +138,7 @@ function MinuteField({
         units="분"
         placeholder="-"
         width={160}
+        controlClassName={TAP_32_BUTTONS}
       />
       <div className="flex flex-wrap gap-0.5 rounded-lg bg-slate-100 p-0.5" role="group" aria-label={`${label} 빠른 선택`}>
         {presets.map((p) => (
