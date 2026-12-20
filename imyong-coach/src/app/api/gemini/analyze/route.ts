@@ -9,6 +9,7 @@ import {
 } from "@google/genai";
 import { analyzePayloadSchema, type AnalyzeEvent, type AnalyzePayload, type TokenUsage } from "@/lib/gemini/events";
 import { createGeminiClient, getGeminiConfig, resolveModel } from "@/lib/gemini/server/config";
+import { thinkingConfigFor } from "@/lib/gemini/thinking";
 import {
   GeminiError,
   isMediaResolutionRejection,
@@ -134,10 +135,8 @@ export async function POST(request: Request) {
         abortSignal: signal,
         // 2.5 계열은 낮은 temperature로 채점 일관성↑ (3·4 계열은 temperature를 무시하므로 지정하지 않음)
         ...(model.startsWith("gemini-2") ? { temperature: 0.4 } : {}),
-        // 3·4 계열: 추론 깊이 (설정한 경우만)
-        ...(config.thinkingLevel && !model.startsWith("gemini-2")
-          ? { thinkingConfig: { thinkingLevel: config.thinkingLevel } }
-          : {}),
+        // 3·4 계열: 추론 깊이 (.env.local 값 → 모델에 고정해 둔 값 순서로, 둘 다 없으면 모델 기본값)
+        ...thinkingConfigFor(model, config.thinkingLevel),
       };
       const baseRequest = { model, contents: [createUserContent(parts)] };
 

@@ -17,6 +17,7 @@ import { PROMPT_VERSION, buildPerceptionInstruction, buildSystemInstruction, bui
 import { toGeminiJsonSchema } from "@/lib/gemini/server/schema";
 import { withRetry } from "@/lib/gemini/server/util";
 import { MODEL_OPTIONS } from "@/lib/models";
+import { thinkingConfigFor } from "@/lib/gemini/thinking";
 import { buildLessonPlanSystem, buildLessonPlanUser, lessonPlanJudgeAddendum } from "@/lib/lessonPlan/prompt";
 import { toLessonPlanResult } from "@/lib/lessonPlan/normalize";
 import { lessonPlanResultSchema, type LessonPlanMeta, type LessonPlanPayload, type LessonPlanResult } from "@/lib/lessonPlan/types";
@@ -206,6 +207,7 @@ export async function webAnalyze(
               mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW,
               maxOutputTokens: 65536,
               abortSignal: opts.signal,
+              ...thinkingConfigFor(model),
             },
           }),
         retry,
@@ -299,7 +301,7 @@ export async function webPractice(payload: PracticePayload, opts: { signal: Abor
       const res = await ai.models.generateContent({
         model,
         contents: [createUserContent([createPartFromUri(payload.file.uri, payload.file.mimeType), { text: buildPracticeUser(payload) }])],
-        config: { systemInstruction: buildPracticeSystem(payload.mode), responseMimeType: "application/json", responseJsonSchema: toGeminiJsonSchema(practiceResultSchema), mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW, abortSignal: opts.signal },
+        config: { systemInstruction: buildPracticeSystem(payload.mode), responseMimeType: "application/json", responseJsonSchema: toGeminiJsonSchema(practiceResultSchema), mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW, abortSignal: opts.signal, ...thinkingConfigFor(model) },
       });
       raw = parseModelJson(res.text ?? "");
       const u = res.usageMetadata;
@@ -359,7 +361,7 @@ export async function webLessonPlan(payload: LessonPlanPayload, opts: { signal: 
           ai.models.generateContent({
             model,
             contents: [createUserContent([{ text: user }])],
-            config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema, maxOutputTokens: 16384, abortSignal: opts.signal },
+            config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema, maxOutputTokens: 16384, abortSignal: opts.signal, ...thinkingConfigFor(model) },
           }),
         {
           signal: opts.signal,
@@ -413,6 +415,7 @@ export async function webTranscribeLessonPlan(
             mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH,
             maxOutputTokens: 16384,
             abortSignal: opts.signal,
+            ...thinkingConfigFor(model),
           },
         }),
       {

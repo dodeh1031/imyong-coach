@@ -125,6 +125,7 @@ try {
     const { SAMPLE_LESSON_PLAN_HANDWRITING } = await importApp("src/lib/mock/sampleLessonPlan.ts");
     const gctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "ko-KR" });
     const gcalls = [];
+    let glast = null; // 가장 최근 생성 요청(주소·generationConfig)
     let scenario = "bad-request";
     let busyLeft = 0;
     await gctx.route("https://generativelanguage.googleapis.com/**", async (route) => {
@@ -132,7 +133,14 @@ try {
       const cors = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" };
       if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, GET, OPTIONS" } });
       const pathname = new URL(req.url()).pathname;
-      if (pathname.endsWith(":generateContent")) gcalls.push(pathname);
+      if (pathname.endsWith(":generateContent")) {
+        gcalls.push(pathname);
+        try {
+          glast = { pathname, config: JSON.parse(req.postData() ?? "{}").generationConfig ?? {} };
+        } catch {
+          glast = { pathname, config: {} };
+        }
+      }
       const fail = (status, st, message) => route.fulfill({ status, headers: cors, body: JSON.stringify({ error: { code: status, message, status: st } }) });
       if (scenario === "bad-request") return fail(400, "INVALID_ARGUMENT", "Request contains an invalid argument.");
       if (busyLeft > 0) {
@@ -195,6 +203,16 @@ try {
     check(gcalls.length - before === 2, `web handwriting: busy (503) once → retried automatically (${gcalls.length - before} requests)`);
     check((await gpage.inputValue("#lp-plan")).includes("1. 학습목표"), "web handwriting: transcribed text is in the plan box");
     check((await gpage.locator('[role=alert]:has-text("Gemini가 요청을 거부했습니다")').count()) === 0, "web handwriting: the earlier error is cleared");
+    check(glast && glast.pathname.includes("gemini-4-hydrogen") && glast.config.thinkingConfig === undefined, `web handwriting: Hydrogen sends no thinking level (${glast?.pathname}, ${JSON.stringify(glast?.config.thinkingConfig)})`);
+
+    // ③ Helium을 고르면 그 모델로 요청하고 생각 수준(MEDIUM)을 고정해 보냄 (웹판은 .env 없이 모델 목록의 고정값만 씀)
+    await gpage.getByRole("radio", { name: /Helium/ }).check();
+    scenario = "ok";
+    await gpage.locator('button:has-text("글로 옮겨 적기") >> visible=true').click();
+    // 글칸에 글이 있으므로 옮겨 적은 뒤 '붙이기·바꾸기'를 고르게 함 → 바꾸기
+    await gpage.locator('button:has-text("지금 글을 이걸로 바꾸기") >> visible=true').click({ timeout: 60_000 });
+    check(glast && glast.pathname.includes("gemini-helium"), `web handwriting: Helium request used the Helium model (${glast?.pathname})`);
+    check(glast?.config.thinkingConfig?.thinkingLevel === "MEDIUM", `web handwriting: Helium thinking level fixed to MEDIUM (${JSON.stringify(glast?.config.thinkingConfig)})`);
     check(gerrors.length === 0, `web handwriting: no page errors ${JSON.stringify(gerrors)}`);
     await gctx.close();
   }
