@@ -33,7 +33,14 @@ function prepare() {
     const outline = cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0 ? `${cs.outlineStyle}${cs.outlineWidth}${cs.outlineColor}` : "-";
     return [outline, cs.boxShadow, cs.borderTopColor, cs.backgroundColor, cs.color, cs.textDecorationLine].join("|");
   };
-  window.__kb = { els, before: els.map((el) => sig(holder(el))), holder, sig };
+  // Astryx 입력칸(숫자 칸·여러 줄 칸)은 포커스 표시를 입력 칸 자신이 아니라 바깥 테두리 상자에 그리므로, 입력 칸이면 바깥 세 단계까지 함께 봄
+  const holders = (el) => {
+    const list = [holder(el)];
+    if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") for (let p = el.parentElement, i = 0; p && i < 3; p = p.parentElement, i++) list.push(p);
+    return list;
+  };
+  const look = (el) => holders(el).map(sig).join("¦");
+  window.__kb = { els, before: els.map(look), look };
   return els.length;
 }
 
@@ -45,8 +52,7 @@ function stop(headerPx) {
   const idx = kb.els.indexOf(el);
   const r = el.getBoundingClientRect();
   const name = ((el.innerText || el.getAttribute("aria-label") || el.getAttribute("title") || el.placeholder || el.tagName) + "").trim().replace(/\s+/g, " ").slice(0, 24);
-  const target = kb.holder(el);
-  const changed = idx >= 0 ? kb.sig(target) !== kb.before[idx] : true;
+  const changed = idx >= 0 ? kb.look(el) !== kb.before[idx] : true;
   const hiddenByHeader = r.height > 0 && r.bottom > 0 && r.top < headerPx - 1 && window.scrollY > 0 && !el.closest("header");
   return { idx, name: `${el.tagName.toLowerCase()} "${name}"`, changed, hiddenByHeader };
 }

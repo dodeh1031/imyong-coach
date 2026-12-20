@@ -51,8 +51,8 @@ export default async function run(t) {
   await page.click("header >> text=새 분석");
   await chooseCard(page, /^심층면접/);
   await visible('button:has-text("평가원 10분형")').click();
-  const prepared = await visible("input[type=number]").nth(0).inputValue();
-  const instant = await visible("input[type=number]").nth(1).inputValue();
+  const prepared = await visible("input[role=spinbutton]").nth(0).inputValue();
+  const instant = await visible("input[role=spinbutton]").nth(1).inputValue();
   t.ok(prepared === "4" && instant === "5", `preset sets 구상형 ${prepared}분 / 즉답형 ${instant}분`);
 
   t.step("4. 심층면접 분석 → 평가영역 보기 · 스터디 양식");

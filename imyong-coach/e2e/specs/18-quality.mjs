@@ -37,7 +37,7 @@ export default async function run(t) {
   t.ok((await manager.locator("summary").innerText()).includes("3/3개"), "manager shows 3/3");
   t.ok((await manager.locator("li").count()) === 3 && (await manager.locator('input[type=checkbox]').isChecked()), "3 items listed, used for next analysis");
   t.ok((await visible("div.sticky button").last().innerText()).includes("리포트 보기"), "picking exemplars does not force a re-analysis");
-  await visible('label:has-text("점수 안정화") input[type=checkbox]').check();
+  await page.getByRole("switch", { name: /점수 안정화/ }).check();
   t.ok((await visible("div.sticky button").last().innerText()).includes("AI 분석 시작"), "turning stabilization on enables re-analysis");
   const before = (await t.fake.log()).length;
   await analyze(page, { waitSaved: true });
@@ -72,7 +72,7 @@ export default async function run(t) {
   await page.click("header >> text=새 분석");
   await openAdvanced(page);
   await visible('details:has(summary:has-text("모범 피드백 예시")) input[type=checkbox]').uncheck();
-  await visible('label:has-text("점수 안정화") input[type=checkbox]').uncheck();
+  await page.getByRole("switch", { name: /점수 안정화/ }).uncheck();
   await page.fill("#prompt-text", "예시 끄기 확인");
   const before2 = (await t.fake.log()).length;
   await analyze(page);

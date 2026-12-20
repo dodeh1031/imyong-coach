@@ -1,5 +1,6 @@
 // 휴대폰 화면·접근성: 가로 넘침 없음 · 누를 곳 크기 · 읽기용 이름 · 글자 크기·대비 · '동작 줄이기'
 // 화면을 고치다가 휴대폰에서 다시 작아지거나, 연한 글자가 늘어나는 것을 막는 점검입니다.
+import { chooseCard } from "../lib/app.mjs";
 export const title = "휴대폰 화면 · 접근성(크기·이름·글자 대비·동작 줄이기)";
 
 const PAGES = ["/", "/report", "/exam", "/history", "/practice", "/guide"];
@@ -88,6 +89,10 @@ function scanContrast() {
   return [...bad.keys()];
 }
 
+// 휴대폰 흉내 화면에서는 내용이 넓으면 화면 자체가 넓어져(scrollWidth도 같이 커짐) '가로 넘침'으로 안 잡히므로, 화면 폭이 390을 넘었는지로 봄
+const PHONE_W = 390;
+const widenedBy = (page) => page.evaluate((w) => Math.max(0, window.innerWidth - w, document.documentElement.scrollWidth - w), PHONE_W);
+
 export default async function run(t) {
   t.step("1. 휴대폰 너비(390px): 가로 넘침 없음 · 누르기 쉬운 크기 · 이름 · 글자 크기");
   {
@@ -98,9 +103,21 @@ export default async function run(t) {
       if (path === "/") await page.locator('button[aria-expanded]:has-text("고급 설정")').click();
       const r = await page.evaluate(scanLayout);
       t.ok(!r.overflowX, `${path}: no horizontal scroll`);
+      t.ok((await widenedBy(page)) === 0, `${path}: screen not widened by content (${await widenedBy(page)}px)`);
       t.ok(r.small.length === 0, `${path}: tap targets at least 32px ${JSON.stringify(r.small)}`);
       t.ok(r.unnamed.length === 0, `${path}: every control has a name ${JSON.stringify(r.unnamed)}`);
       t.ok(r.tiny.length === 0, `${path}: no text under 11px ${JSON.stringify(r.tiny)}`);
+    }
+    // 새 분석 화면은 시험 유형마다 시간 조건 칸이 다르므로(예: 심층면접에만 긴 시간 프리셋) 유형별로도 확인
+    await page.goto(`${t.base}/`);
+    await page.waitForLoadState("networkidle");
+    for (const [name, label] of [[/^심층면접/, "심층면접"], [/^수업실연/, "수업실연"], [/^수업나눔/, "수업나눔"]]) {
+      await chooseCard(page, name);
+      await page.waitForTimeout(300);
+      const r = await page.evaluate(scanLayout);
+      t.ok(!r.overflowX, `/ (${label}): no horizontal scroll`);
+      t.ok((await widenedBy(page)) === 0, `/ (${label}): screen not widened by content (${await widenedBy(page)}px)`);
+      t.ok(r.small.length === 0, `/ (${label}): tap targets at least 32px ${JSON.stringify(r.small)}`);
     }
     t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   }
