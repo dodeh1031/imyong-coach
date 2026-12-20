@@ -43,7 +43,7 @@ export default async function run(t) {
   const saveProblem = async (text, name) => {
     await page.fill("#prompt-text", text);
     await visible('button:has-text("이 문제 보관하기")').click();
-    await visible('input[maxlength="60"]').first().fill(name);
+    await page.getByRole("textbox", { name: "문제 이름" }).first().fill(name);
     await visible('form button[type=submit]:has-text("보관하기")').click();
     await visible(`text=보관함에 '${name}'을(를) 저장했어요.`).waitFor();
   };

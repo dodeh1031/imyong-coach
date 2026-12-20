@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import clsx from "clsx";
 import { FileText, ImagePlus, LoaderCircle, X } from "lucide-react";
+import { TextArea } from "@astryxdesign/core/TextArea";
 import { MODE_META } from "@/lib/constants";
 import { formatBytes } from "@/lib/format";
 import {
@@ -82,16 +83,13 @@ export function PromptInput() {
       }}
     >
       <div>
-        <label htmlFor="prompt-text" className="mb-1.5 block text-sm font-medium text-slate-700">
-          {mode === "demo" ? "수업 조건 · 학습목표" : mode === "share" ? "수업나눔 · 수업설계역량 문항" : "면접 문항"}
-        </label>
-        <textarea
+        <TextArea
           id="prompt-text"
+          label={mode === "demo" ? "수업 조건 · 학습목표" : mode === "share" ? "수업나눔 · 수업설계역량 문항" : "면접 문항"}
           value={promptText}
-          onChange={(e) => setPromptText(e.target.value)}
+          onChange={setPromptText}
           placeholder={MODE_META[mode].promptPlaceholder}
           rows={8}
-          className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm leading-relaxed placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
         />
         <p className="mt-1 text-right text-xs text-slate-500">{promptText.length.toLocaleString()}자</p>
       </div>

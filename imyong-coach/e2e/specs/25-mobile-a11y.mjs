@@ -119,6 +119,18 @@ export default async function run(t) {
       t.ok((await widenedBy(page)) === 0, `/ (${label}): screen not widened by content (${await widenedBy(page)}px)`);
       t.ok(r.small.length === 0, `/ (${label}): tap targets at least 32px ${JSON.stringify(r.small)}`);
     }
+    // 문제 보관함: 목록·보관 양식을 열어도 화면이 넓어지거나 누르기 작은 곳이 없어야 함
+    await page.getByRole("button", { name: /보관함에서 불러오기/ }).click();
+    let r = await page.evaluate(scanLayout);
+    t.ok((await widenedBy(page)) === 0, `problem list open: screen not widened (${await widenedBy(page)}px)`);
+    t.ok(r.small.length === 0, `problem list open: tap targets at least 32px ${JSON.stringify(r.small)}`);
+    await page.fill("#prompt-text", "휴대폰 화면 확인용 문제 글");
+    await page.getByRole("button", { name: "이 문제 보관하기" }).click();
+    await page.getByRole("textbox", { name: "문제 이름" }).waitFor();
+    r = await page.evaluate(scanLayout);
+    t.ok((await widenedBy(page)) === 0, `problem save form open: screen not widened (${await widenedBy(page)}px)`);
+    t.ok(r.small.length === 0, `problem save form open: tap targets at least 32px ${JSON.stringify(r.small)}`);
+    t.ok(r.unnamed.length === 0, `problem save form open: every control has a name ${JSON.stringify(r.unnamed)}`);
     t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   }
 
