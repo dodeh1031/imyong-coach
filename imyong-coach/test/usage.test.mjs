@@ -1,4 +1,4 @@
-// 토큰 사용량 변환(Helium은 합계가 입력+출력+추론보다 큼)과 영상 해상도 거부 시 재요청
+// 토큰 사용량 변환(어떤 응답은 합계가 입력+출력+추론보다 큼)과 영상 해상도 거부 시 재요청
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApiError } from "@google/genai";
@@ -17,8 +17,8 @@ test("usage: 합계가 더 크면(2026-12-20 Helium 실제 응답) 차이를 입
   const u = toTokenUsage({ promptTokenCount: 17466, candidatesTokenCount: 12700, thoughtsTokenCount: 9119, totalTokenCount: 256722 });
   assert.equal(u.prompt, 234903, "256,722 − 12,700 − 9,119");
   assert.equal(u.total, 256722);
-  const cost = models.estimateCostUsd("gemini-helium", u);
-  assert.ok(Math.abs(cost - 0.5163) < 0.001, `Helium cost ${cost}`);
+  const cost = models.estimateCostUsd("gemini-4-hydrogen", u);
+  assert.ok(Math.abs(cost - 0.5163) < 0.001, `cost from the total ${cost}`);
   const hydrogen = models.estimateCostUsd("gemini-4-hydrogen", toTokenUsage({ promptTokenCount: 103619, candidatesTokenCount: 13575, thoughtsTokenCount: 13628, totalTokenCount: 130822 }));
   assert.ok(Math.abs(hydrogen - 0.3595) < 0.001, `Hydrogen cost ${hydrogen}`);
 });
