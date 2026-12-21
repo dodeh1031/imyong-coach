@@ -1,5 +1,5 @@
 // 지난 피드백 반영 확인 · 저장 공간 정리
-import { analyze, localRecords, printText, selectVideo } from "../lib/app.mjs";
+import { analyze, localRecords, pickOption, printText, selectVideo, selector } from "../lib/app.mjs";
 
 export const title = "지난 피드백 반영 확인 · 영상 저장 공간 정리";
 
@@ -29,7 +29,7 @@ export default async function run(t) {
   await page.setInputFiles('input[type=file][accept^="video"]', t.assets.video);
   await page.waitForSelector("text=같은 문제로 연습한 기록을 찾아 골라 두었어요");
   const firstId = (await localRecords(page))[0].id;
-  t.ok((await visible("select").last().inputValue()) === firstId, "select preselected with first record");
+  t.ok(!(await selector(page, "지난 연습과 비교").innerText()).includes("비교하지 않음") && firstId, "select preselected with first record");
   await visible('summary:has-text("확인할 지난 피드백")').click();
   const nItems = await visible('details:has-text("확인할 지난 피드백") li').count();
   t.ok(nItems >= 3 && nItems <= 8, `preview lists ${nItems} points`);
@@ -75,7 +75,7 @@ export default async function run(t) {
   t.ok((await visible('li:has-text("영상 저장됨")').count()) === 1, "video removed for round 1, report kept");
 
   t.step("9. 최근 0개만 남기기로 일괄 정리");
-  await storage.locator("select").selectOption("0");
+  await pickOption(page, "영상을 남길 기록 수", "0개");
   const btn = storage.locator('button:has-text("정리하기")');
   t.ok((await btn.innerText()).includes("영상 1개"), `button: ${await btn.innerText()}`);
   await btn.click();

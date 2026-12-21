@@ -15,8 +15,10 @@ import {
   VideoOff,
 } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
+import { Selector } from "@astryxdesign/core/Selector";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Tabs } from "@/components/ui/Tabs";
+import { TAP_32_BUTTONS } from "@/components/ui/tapTarget";
 import { BackupReminder } from "@/components/history/BackupReminder";
 import { CriterionTrendCard } from "@/components/history/CriterionTrendCard";
 import { buildAreaTrend, describeAreaTrend } from "@/lib/history/areaTrend";
@@ -253,24 +255,21 @@ export function HistoryPage() {
 
           <div role="tabpanel" id="history-panel" aria-labelledby={`history-tab-${mode}`} className="space-y-6">
             {problemOptions.length > 0 && modeRecords.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <label className="flex items-center gap-2 text-slate-600">
-                  문제별로 보기
-                  <select
-                    value={filter}
-                    onChange={(e) => setProblemFilter(e.target.value)}
-                    className="max-w-[20rem] rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
-                  >
-                    <option value="all">모든 기록 ({modeRecords.length})</option>
-                    {problemOptions.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.title} ({o.count})
-                      </option>
-                    ))}
-                    {unlinkedCount > 0 && <option value="none">보관함 문제 없이 분석한 기록 ({unlinkedCount})</option>}
-                  </select>
-                </label>
-                {filter !== "all" && <span className="text-xs text-slate-500">회차는 고른 문제 안에서 다시 세요.</span>}
+              <div className="flex flex-wrap items-end gap-x-3 gap-y-1 text-sm">
+                <Selector
+                  label="문제별로 보기"
+                  value={filter}
+                  onChange={setProblemFilter}
+                  options={[
+                    { value: "all", label: `모든 기록 (${modeRecords.length})` },
+                    ...problemOptions.map((o) => ({ value: o.id, label: `${o.title} (${o.count})` })),
+                    ...(unlinkedCount > 0 ? [{ value: "none", label: `보관함 문제 없이 분석한 기록 (${unlinkedCount})` }] : []),
+                  ]}
+                  width="20rem"
+                  containerClassName="max-w-full"
+                  controlClassName={TAP_32_BUTTONS}
+                />
+                {filter !== "all" && <span className="pb-2 text-xs text-slate-500">회차는 고른 문제 안에서 다시 세요.</span>}
               </div>
             )}
             {rows.length === 0 ? (
@@ -445,11 +444,10 @@ export function HistoryPage() {
                             <span className={clsx("text-xs font-semibold", TONE_CLASS[grade.tone].text)}>{grade.label}</span>
                           </span>
                           <div className="flex shrink-0 gap-1">
-                            <Button label="열기" variant="primary" size="sm" icon={<FolderOpen className="size-3.5" aria-hidden />} onClick={() => void handleOpen(record.id)} />
+                            <Button label="열기" variant="primary" icon={<FolderOpen className="size-3.5" aria-hidden />} onClick={() => void handleOpen(record.id)} />
                             <Button
                               label={`${round}회 기록 JSON 내보내기`}
                               tooltip="JSON 내보내기"
-                              size="sm"
                               isIconOnly
                               icon={<FileJson className="size-4" aria-hidden />}
                               onClick={() => downloadHistoryFile([record], `imyong-report-${record.mode}`)}
@@ -458,7 +456,6 @@ export function HistoryPage() {
                               <Button
                                 label={`${round}회 기록 영상만 지우기`}
                                 tooltip="영상만 지우기 (리포트·점수는 남음)"
-                                size="sm"
                                 isIconOnly
                                 icon={<VideoOff className="size-4" aria-hidden />}
                                 onClick={() => void handleRemoveVideo(record)}
@@ -467,7 +464,6 @@ export function HistoryPage() {
                             <Button
                               label={`${round}회 기록 삭제`}
                               tooltip="삭제"
-                              size="sm"
                               isIconOnly
                               icon={<Trash2 className="size-4" aria-hidden />}
                               onClick={() => void handleDelete(record)}

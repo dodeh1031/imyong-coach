@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { HardDrive, VideoOff } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
+import { Selector } from "@astryxdesign/core/Selector";
 import { Card } from "@/components/ui/Card";
+import { TAP_32_BUTTONS } from "@/components/ui/tapTarget";
 import { formatBytes } from "@/lib/format";
 import { storageUsage, videoSizes } from "@/lib/history/db";
 import type { HistoryRecord } from "@/lib/history/types";
@@ -35,7 +37,6 @@ export function useVideoSizes(records: HistoryRecord[]): Map<string, number> | n
  * 리포트·점수·자기 채점·발화 기록은 그대로 남습니다.
  */
 export function StorageCard({ records, sizes }: { records: HistoryRecord[]; sizes: Map<string, number> | null }) {
-  const selectId = useId();
   const [keep, setKeep] = useState<number>(5);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -112,21 +113,16 @@ export function StorageCard({ records, sizes }: { records: HistoryRecord[]; size
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={selectId} className="text-sm text-slate-600">
-            최근
-          </label>
-          <select
-            id={selectId}
-            value={keep}
-            onChange={(e) => setKeep(Number(e.target.value))}
-            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm"
-          >
-            {KEEP_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n}개
-              </option>
-            ))}
-          </select>
+          <span className="text-sm text-slate-600">최근</span>
+          <Selector
+            label="영상을 남길 기록 수"
+            isLabelHidden
+            value={String(keep)}
+            onChange={(v) => setKeep(Number(v))}
+            options={KEEP_OPTIONS.map((n) => ({ value: String(n), label: `${n}개` }))}
+            width={96}
+            controlClassName={TAP_32_BUTTONS}
+          />
           <span className="text-sm text-slate-600">기록의 영상만 남기기</span>
           <Button
             label={targets.length ? `정리하기 (영상 ${targets.length}개 · 약 ${formatBytes(targetBytes)})` : "정리할 영상 없음"}

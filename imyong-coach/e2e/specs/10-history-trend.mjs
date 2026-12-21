@@ -1,6 +1,6 @@
 // 기록 화면: 세부 기준별 변화표 (요약·툴팁·정렬·휴대폰 너비·기록 열기)
 import fs from "node:fs";
-import { historyFile, importHistory } from "../lib/app.mjs";
+import { historyFile, importHistory, pickOption } from "../lib/app.mjs";
 import { importApp } from "../lib/load-ts.mjs";
 
 export const title = "세부 기준별 변화표";
@@ -81,7 +81,7 @@ export default async function run(t) {
   await page.setViewportSize({ width: 1440, height: 900 });
 
   t.step("5. 정렬: 최근 점수 낮은 순");
-  await card().locator("select").nth(1).selectOption("weakFirst");
+  await pickOption(page, "정렬", "최근 점수 낮은 순");
   const firstRows = await card()
     .locator("tbody tr th[scope=row]")
     .evaluateAll((els) => els.slice(0, 3).map((e) => e.innerText.split("\n")[0]));
@@ -96,7 +96,7 @@ export default async function run(t) {
   await page.setViewportSize({ width: 1440, height: 900 });
 
   t.step("7. 칸을 누르면 그 기록 열기");
-  await card().locator("select").nth(1).selectOption("rubric");
+  await pickOption(page, "정렬", "채점표 순서");
   await weakRow.locator("td button").nth(1).click();
   await page.waitForURL("**/report");
   await visible("text=수업실연 연습 2").first().waitFor();

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { FolderOpen, Lightbulb, ListChecks, Repeat2 } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { FOLLOW_UP_STATUS_META, MODE_META } from "@/lib/constants";
 import type { HistoryRecord } from "@/lib/history/types";
@@ -134,13 +135,12 @@ export function PracticePlanCard({
                         <Button
                           label="이 장면 다시 연습"
                           variant="primary"
-                          size="sm"
                           isDisabled={busy}
                           icon={<Repeat2 className="size-3.5" aria-hidden />}
                           onClick={() => void practice(f.scene!)}
                         />
                       )}
-                      <Button label="기록 열기" size="sm" icon={<FolderOpen className="size-3.5" aria-hidden />} onClick={() => onOpen(f.scene?.recordId ?? f.recordId)} />
+                      <Button label="기록 열기" icon={<FolderOpen className="size-3.5" aria-hidden />} onClick={() => onOpen(f.scene?.recordId ?? f.recordId)} />
                     </div>
                   </li>
                 ))}
@@ -179,7 +179,7 @@ export function PracticePlanCard({
                       {p.label} <span className="text-xs text-slate-500">· {p.attempts}회 연습</span>
                     </span>
                     {p.scene && (
-                      <Button label="다시 연습" size="sm" isDisabled={busy} onClick={() => void practice(p.scene!)} />
+                      <Button label="다시 연습" isDisabled={busy} onClick={() => void practice(p.scene!)} />
                     )}
                   </li>
                 ))}
@@ -204,10 +204,7 @@ export function PracticePlanCard({
             <ul className="mt-3 space-y-2">
               {plan.checklist.map((c) => (
                 <li key={c.id}>
-                  <label className="flex cursor-pointer items-start gap-2 text-sm">
-                    <input type="checkbox" checked={checked.has(c.id)} onChange={() => toggle(c.id)} className="mt-0.5 size-4 accent-indigo-600" />
-                    <span className={clsx(checked.has(c.id) ? "text-slate-500 line-through" : "text-slate-700")}>{c.text}</span>
-                  </label>
+                  <CheckboxInput label={c.text} value={checked.has(c.id)} onChange={() => toggle(c.id)} />
                 </li>
               ))}
             </ul>

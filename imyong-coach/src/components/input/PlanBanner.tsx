@@ -34,7 +34,7 @@ export function PlanBanner() {
       <span className="min-w-0 flex-1">
         이번 연습에서 집중할 점: <b>{plan.focus.map((f) => f.label).join(" · ")}</b>
       </span>
-      <Link href="/history" className="shrink-0 text-xs font-medium text-indigo-700 hover:underline">
+      <Link href="/history" className="inline-flex min-h-8 shrink-0 items-center text-xs font-medium text-indigo-700 hover:underline">
         다음 연습 계획 보기 →
       </Link>
     </div>
