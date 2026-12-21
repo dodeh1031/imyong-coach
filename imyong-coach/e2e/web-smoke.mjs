@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // 웹판(Vercel) 점검: 휴대폰 크기(390px)에서 OpenRouter 로그인(가짜) → 샘플 문항 → 영상 올리기 → 2단계 분석 → 리포트
 //   + Gemini 키(가짜)로 지도안 손글씨 사진 옮겨 적기: 오류는 기술 정보와 함께 안내, 서버 혼잡(503)은 자동으로 다시 요청
+//   + Gemini 키(가짜)로 영상 바로 분석: 파일 올리기 → 스트리밍 분석 1번, 점수 안정화를 켜면 같은 요청을 2번 보내 평균
 // 실제 OpenRouter·Gemini·비용 없음 — 브라우저의 openrouter.ai·generativelanguage.googleapis.com 요청을 가로채 가짜 응답. 화면 사진은 ../docs/screenshots/web-*.png
 //   node e2e/web-smoke.mjs   (웹판을 .next-web에 빌드해 실행)
 import { execFileSync, spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { localRecords } from "./lib/app.mjs";
 import { ensureAssets } from "./lib/assets.mjs";
 import { importApp, ROOT } from "./lib/load-ts.mjs";
 
@@ -234,6 +236,123 @@ try {
     check(glast?.config.thinkingConfig === undefined, `web handwriting: Neon sends no thinking level either (${JSON.stringify(glast?.config.thinkingConfig)})`);
     check(gerrors.length === 0, `web handwriting: no page errors ${JSON.stringify(gerrors)}`);
     await gctx.close();
+  }
+
+  // ── 웹판 Gemini 직접 분석: 브라우저가 내 Gemini 키로 영상을 올리고(파일 API) 스트리밍으로 채점 — 점수 안정화를 켜면 같은 요청을 두 번 보내 평균 ──
+  {
+    const wctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "ko-KR" });
+    const G = "https://generativelanguage.googleapis.com";
+    const expose = { "Access-Control-Expose-Headers": "x-goog-upload-url, x-goog-upload-status" };
+    const fakeFile = { name: "files/web-smoke", uri: `${G}/v1beta/files/web-smoke`, mimeType: "video/mp4" };
+    const wlog = { starts: 0, finalizes: 0, gets: 0, streams: [] };
+    // 점수 안정화로 보낸 두 요청 중 뒤에 온 것은 첫 항목 점수를 1점 바꿔 보내서, 평균·두 번의 결과가 기록에 남는지 확인
+    let varyNth = 0;
+    const directReport = (n) => {
+      const body = structuredClone(SAMPLE_REPORTS.interview);
+      delete body.mode;
+      if (n === varyNth) {
+        const cell = Object.values(Object.values(body.scores)[0])[0];
+        cell.score = cell.score >= 5 ? cell.score - 1 : cell.score + 1;
+      }
+      return body;
+    };
+    await wctx.route(`${G}/**`, async (route) => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const cors = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json", ...expose };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, GET, DELETE, OPTIONS", ...expose } });
+      // 파일 올리기(이어 올리기): ① 시작 → 올릴 주소 받기 ② 올리고 마무리 → 파일 정보 ③ 처리 상태(처음엔 준비 중, 다음부터 ACTIVE)
+      if (req.method() === "POST" && /^\/upload\/v1(beta)?\/files$/.test(url.pathname)) {
+        wlog.starts++;
+        return route.fulfill({ status: 200, headers: { ...cors, "x-goog-upload-url": `${G}/upload-session/web-smoke`, "x-goog-upload-status": "active" }, body: "{}" });
+      }
+      if (req.method() === "POST" && url.pathname === "/upload-session/web-smoke") {
+        const finalize = (req.headers()["x-goog-upload-command"] ?? "").includes("finalize");
+        if (finalize) wlog.finalizes++;
+        return route.fulfill({
+          status: 200,
+          headers: { ...cors, "x-goog-upload-status": finalize ? "final" : "active" },
+          body: JSON.stringify(finalize ? { file: { ...fakeFile, state: "PROCESSING" } } : {}),
+        });
+      }
+      if (req.method() === "GET" && /^\/v1(beta)?\/files\/web-smoke$/.test(url.pathname)) {
+        wlog.gets++;
+        return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ...fakeFile, state: "ACTIVE", expirationTime: new Date(Date.now() + 48 * 3_600_000).toISOString() }) });
+      }
+      // 스트리밍 채점 (SSE): 샘플 리포트를 여러 조각으로
+      if (req.method() === "POST" && url.pathname.endsWith(":streamGenerateContent")) {
+        wlog.streams.push(url.pathname);
+        const text = JSON.stringify(directReport(wlog.streams.length));
+        const n = 4;
+        const events = [];
+        for (let i = 0; i < n; i++) {
+          const last = i === n - 1;
+          events.push(
+            `data: ${JSON.stringify({
+              candidates: [{ content: { role: "model", parts: [{ text: text.slice(Math.floor((text.length * i) / n), Math.floor((text.length * (i + 1)) / n)) }] }, index: 0, ...(last ? { finishReason: "STOP" } : {}) }],
+              ...(last ? { usageMetadata: { promptTokenCount: 30000, candidatesTokenCount: 4000, totalTokenCount: 34000 } } : {}),
+            })}\r\n\r\n`,
+          );
+        }
+        return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": "text/event-stream" }, body: events.join("") });
+      }
+      return route.fulfill({ status: 404, headers: cors, body: JSON.stringify({ error: { code: 404, message: `web-smoke: no route ${req.method()} ${url.pathname}`, status: "NOT_FOUND" } }) });
+    });
+    const wpage = await wctx.newPage();
+    const werrors = [];
+    wpage.on("pageerror", (e) => werrors.push(String(e)));
+    await wpage.goto(`${base}/`);
+    await wpage.waitForURL("**/setup", { timeout: 30_000 });
+    await wpage.getByText("API 키 붙여넣기", { exact: true }).first().click();
+    await wpage.getByLabel("키", { exact: true }).fill("AIzaSyFAKEfakeFAKEfake1234567890abcdef");
+    await wpage.getByRole("button", { name: "저장", exact: true }).click();
+    await wpage.getByRole("button", { name: "샘플 문제로 바로 연습하기" }).click({ timeout: 30_000 });
+    await wpage.waitForURL(`${base}/`);
+    const analyzeOnce = async () => {
+      await wpage.locator('button:has-text("AI 분석 시작") >> visible=true').click();
+      await wpage.waitForURL("**/report");
+      try {
+        await wpage.getByText("AI 분석 완료").first().waitFor({ timeout: 120_000 });
+        await wpage.waitForSelector("text=기록에 저장됨", { timeout: 15_000 });
+      } catch (err) {
+        // 실패하면 화면에 보이는 안내와 가짜 서버가 받은 요청을 같이 보여 줌 (원인 찾기용)
+        const shown = await wpage.locator('[role=alert], [role=status]').allInnerTexts().catch(() => []);
+        console.log(`✗ web direct Gemini: analysis did not finish — screen: ${JSON.stringify(shown)} / requests: ${JSON.stringify(wlog)} / page errors: ${JSON.stringify(werrors)}`);
+        throw err;
+      }
+    };
+
+    // ① 점수 안정화 끔: 영상을 올리고(파일 API) 채점 요청은 한 번 — 완료 카드에 '회 채점 평균'이 없음
+    await wpage.setInputFiles('input[type=file][accept^="video"]', assets.video);
+    await wpage.locator("text=test-40s.mp4 >> visible=true").first().waitFor();
+    await analyzeOnce();
+    check(wlog.starts === 1 && wlog.finalizes === 1 && wlog.gets >= 1, `web direct Gemini: video uploaded through the file API (start ${wlog.starts} / finalize ${wlog.finalizes} / status checks ${wlog.gets})`);
+    check(wlog.streams.length === 1, `web direct Gemini: one grading request without stabilization (${wlog.streams.length})`);
+    check(wlog.streams[0]?.includes("gemini-4-hydrogen"), `web direct Gemini: default model used (${wlog.streams[0]})`);
+    check((await wpage.getByText(/회 채점 평균/).count()) === 0, "web direct Gemini: completion card shows no 'runs averaged' note");
+    check((await wpage.getByText("AI 분석 완료").first().locator("xpath=../..").innerText()).includes("총 "), "web direct Gemini: completion card shows the elapsed time");
+
+    // ② 점수 안정화 켬: 같은 채점을 두 번 보내(동시에) 평균 — 영상은 이미 올려 둔 파일 하나를 두 번 가리킴
+    await wpage.getByRole("navigation", { name: "주요 화면" }).getByRole("link", { name: "연습" }).click();
+    await wpage.waitForURL(`${base}/`);
+    const advancedToggle = wpage.locator('button[aria-controls="advanced-settings"] >> visible=true');
+    await advancedToggle.waitFor();
+    if ((await advancedToggle.getAttribute("aria-expanded")) !== "true") await advancedToggle.click();
+    await wpage.getByRole("switch", { name: /점수 안정화/ }).check();
+    await wpage.locator("text=test-40s.mp4 >> visible=true").first().waitFor(); // 방금 올린 영상이 그대로 선택돼 있음
+    const streamsBefore = wlog.streams.length;
+    varyNth = streamsBefore + 2;
+    await analyzeOnce();
+    check(wlog.streams.length - streamsBefore === 2, `web direct Gemini: stabilization sends the grading request twice (${wlog.streams.length - streamsBefore})`);
+    check((await wpage.getByText(/2회 채점 평균/).count()) > 0, "web direct Gemini: completion card says 2 runs averaged");
+    const wrec = (await localRecords(wpage)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+    const wcells = Object.values(wrec.report.scores).flatMap((a) => Object.values(a));
+    check(wcells.every((c) => c.runs?.length === 2) && wrec.report.consistency?.runs === 2 && wrec.meta.runs === 2, "web direct Gemini: scores keep both runs; consistency and meta.runs saved");
+    const first = wcells[0];
+    check(first.runs[0] !== first.runs[1] && first.score === Math.round(((first.runs[0] + first.runs[1]) / 2) * 2) / 2, `web direct Gemini: the differing score is averaged (${JSON.stringify(first.runs)} → ${first.score})`);
+    check(wrec.meta.usage && wrec.meta.usage.prompt === 60000, `web direct Gemini: token usage of both runs added up (${wrec.meta.usage?.prompt})`);
+    check(werrors.length === 0, `web direct Gemini: no page errors ${JSON.stringify(werrors)}`);
+    await wctx.close();
   }
 } finally {
   await browser.close();
