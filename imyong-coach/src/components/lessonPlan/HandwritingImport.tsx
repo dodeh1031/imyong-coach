@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import clsx from "clsx";
+import { Button } from "@astryxdesign/core/Button";
 import { FileText, ImagePlus, LoaderCircle, PenLine, X } from "lucide-react";
 import { MAX_ATTACHMENTS, attachmentKind, checkAttachmentFiles, prepareAttachment } from "@/lib/attachments";
 import { GeminiClientError, transcribeLessonPlanWithGemini } from "@/lib/gemini/api";
@@ -187,15 +188,9 @@ export function HandwritingImport({
               <p className="truncate border-t border-slate-200 px-1.5 py-1 text-xs text-slate-600" title={p.file.name}>
                 {i + 1}. {p.file.name}
               </p>
-              <button
-                type="button"
-                onClick={() => removePhoto(p.id)}
-                disabled={!!busy}
-                aria-label={`답안 ${i + 1}쪽 지우기`}
-                className="absolute right-1 top-1 rounded-full bg-white/90 p-1 text-slate-500 shadow-sm hover:text-rose-600 disabled:opacity-40"
-              >
-                <X className="size-3.5" aria-hidden />
-              </button>
+              <div className="absolute right-1 top-1">
+                <Button label={`답안 ${i + 1}쪽 지우기`} isIconOnly icon={<X className="size-3.5" aria-hidden />} isDisabled={!!busy} onClick={() => removePhoto(p.id)} />
+              </div>
             </li>
           ))}
         </ul>
@@ -222,9 +217,7 @@ export function HandwritingImport({
               <p role="status" aria-live="polite" className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-white px-3.5 py-2 text-sm font-medium">
                 <LoaderCircle className="size-4 animate-spin text-indigo-500" aria-hidden /> {busy}
               </p>
-              <button type="button" onClick={() => abortRef.current?.abort()} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
-                <X className="size-3.5" aria-hidden /> 취소
-              </button>
+              <Button label="취소" icon={<X className="size-3.5" aria-hidden />} onClick={() => abortRef.current?.abort()} />
             </>
           ) : (
             <button
@@ -259,23 +252,9 @@ export function HandwritingImport({
             글칸에 이미 쓴 글이 있어요. 옮겨 적은 글({pending.result.text.length.toLocaleString("ko-KR")}자)을 어떻게 할까요?
           </p>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => finish(pending.result, "append", costRef.current)}
-              className="rounded-lg px-3 py-1.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-300 hover:bg-indigo-50"
-            >
-              지금 글 뒤에 붙이기
-            </button>
-            <button
-              type="button"
-              onClick={() => finish(pending.result, "replace", costRef.current)}
-              className="rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
-            >
-              지금 글을 이걸로 바꾸기
-            </button>
-            <button type="button" onClick={() => setPending(null)} className="rounded-lg px-3 py-1.5 text-xs text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
-              넣지 않기
-            </button>
+            <Button label="지금 글 뒤에 붙이기" onClick={() => finish(pending.result, "append", costRef.current)} />
+            <Button label="지금 글을 이걸로 바꾸기" onClick={() => finish(pending.result, "replace", costRef.current)} />
+            <Button label="넣지 않기" onClick={() => setPending(null)} />
           </div>
         </div>
       )}

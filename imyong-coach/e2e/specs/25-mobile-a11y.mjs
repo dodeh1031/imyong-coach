@@ -1,9 +1,9 @@
 // 휴대폰 화면·접근성: 가로 넘침 없음 · 누를 곳 크기 · 읽기용 이름 · 글자 크기·대비 · '동작 줄이기'
 // 화면을 고치다가 휴대폰에서 다시 작아지거나, 연한 글자가 늘어나는 것을 막는 점검입니다.
-import { chooseCard, problemPicker, selector } from "../lib/app.mjs";
+import { analyze, chooseCard, problemPicker, selectVideo, selector } from "../lib/app.mjs";
 export const title = "휴대폰 화면 · 접근성(크기·이름·글자 대비·동작 줄이기)";
 
-const PAGES = ["/", "/report", "/exam", "/history", "/practice", "/guide"];
+const PAGES = ["/", "/report", "/exam", "/history", "/practice", "/lesson-plan", "/guide"];
 
 // 화면 안에서 실행: 누르기 어려운 것 · 이름 없는 것 · 너무 작은 글자
 function scanLayout() {
@@ -22,6 +22,20 @@ function scanLayout() {
   });
   const small = targets.filter((e) => rect(e).height < 32 || rect(e).width < 32).map((e) => `${label(e)} ${Math.round(rect(e).width)}x${Math.round(rect(e).height)}`);
 
+  // 단추·링크 글자가 줄바꿈되지 않고 '…'로 잘린 것(Astryx 단추는 좁으면 글자를 자름). 고르기 칸(Selector)의 긴 값은 일부러 자르므로 제외
+  const clipped = [];
+  for (const b of document.querySelectorAll("button:not([role=combobox]), a")) {
+    if (!shown(b)) continue;
+    for (const e of [b, ...b.querySelectorAll("*")]) {
+      const cs = getComputedStyle(e);
+      // 눈에 안 보이게 접어 둔 글(sr-only: 1px 상자)은 제외
+      if (cs.textOverflow === "ellipsis" && e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1 && (e.textContent || "").trim()) {
+        clipped.push(`${label(b)} ${e.clientWidth}/${e.scrollWidth}`);
+        break;
+      }
+    }
+  }
+
   const named = [...document.querySelectorAll("button, a, input, select, textarea")].filter((e) => {
     if (e.type === "hidden") return false;
     if (e.closest('[aria-hidden="true"]')) return false; // 화면 읽기에서 빠진 장식(예: 탭 줄 옆 밀기 화살표, tabindex=-1)
@@ -37,7 +51,7 @@ function scanLayout() {
     if (fs < 11) tiny.add(`${fs}px ${(e.innerText || "").trim().slice(0, 14)}`);
   });
 
-  return { overflowX: document.documentElement.scrollWidth > innerWidth + 2, small, unnamed, tiny: [...tiny] };
+  return { overflowX: document.documentElement.scrollWidth > innerWidth + 2, small, clipped, unnamed, tiny: [...tiny] };
 }
 
 // 화면 안에서 실행: 글자색과 배경색의 대비가 기준(작은 글자 4.5:1, 큰 글자 3:1)에 못 미치는 것 (비활성 버튼은 제외)
@@ -103,7 +117,7 @@ async function storeProblem(page, name) {
 export default async function run(t) {
   t.step("1. 휴대폰 너비(390px): 가로 넘침 없음 · 누르기 쉬운 크기 · 이름 · 글자 크기");
   {
-    const { page, errors } = await t.open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, contextOptions: { isMobile: true, hasTouch: true } });
+    const { page, errors, visible } = await t.open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, contextOptions: { isMobile: true, hasTouch: true } });
     for (const path of PAGES) {
       await page.goto(`${t.base}${path}`);
       await page.waitForLoadState("networkidle");
@@ -112,6 +126,7 @@ export default async function run(t) {
       t.ok(!r.overflowX, `${path}: no horizontal scroll`);
       t.ok((await widenedBy(page)) === 0, `${path}: screen not widened by content (${await widenedBy(page)}px)`);
       t.ok(r.small.length === 0, `${path}: tap targets at least 32px ${JSON.stringify(r.small)}`);
+      t.ok(r.clipped.length === 0, `${path}: no button text cut off with '…' ${JSON.stringify(r.clipped)}`);
       t.ok(r.unnamed.length === 0, `${path}: every control has a name ${JSON.stringify(r.unnamed)}`);
       t.ok(r.tiny.length === 0, `${path}: no text under 11px ${JSON.stringify(r.tiny)}`);
     }
@@ -130,6 +145,50 @@ export default async function run(t) {
     h = await page.evaluate(scanLayout);
     t.ok(h.small.length === 0, `/history sort list open: tap targets at least 32px ${JSON.stringify(h.small)}`);
     await page.keyboard.press("Escape");
+    // 지도안 화면(인천): 사진을 올린 뒤 · 옮겨 적은 뒤('확인할 곳' 안내) · 글이 있을 때 넣는 방법 고르기 · 피드백 결과와 지난 연습 목록
+    await page.goto(`${t.base}/lesson-plan`);
+    await page.waitForLoadState("networkidle");
+    const scanState = async (where) => {
+      const x = await page.evaluate(scanLayout);
+      t.ok((await widenedBy(page)) === 0, `${where}: screen not widened (${await widenedBy(page)}px)`);
+      t.ok(x.small.length === 0, `${where}: tap targets at least 32px ${JSON.stringify(x.small)}`);
+      t.ok(x.clipped.length === 0, `${where}: no button text cut off with '…' ${JSON.stringify(x.clipped)}`);
+      t.ok(x.unnamed.length === 0, `${where}: every control has a name ${JSON.stringify(x.unnamed)}`);
+    };
+    await page.setInputFiles('input[aria-label="손글씨 답안 사진·PDF 고르기"]', [t.assets.photo, t.assets.png]);
+    await page.locator('ul[aria-label="올린 답안 사진"] > li').nth(1).waitFor();
+    await scanState("/lesson-plan with photos");
+    await visible('button:has-text("글로 옮겨 적기")').click();
+    await visible("text=틀린 글자가 있을 수 있어요").waitFor({ timeout: 60000 });
+    await scanState("/lesson-plan transcribed (check bar)");
+    await visible('button:has-text("글로 옮겨 적기")').click();
+    const choice = page.locator('[role=group][aria-label="옮겨 적은 글을 어떻게 넣을지"]');
+    await choice.waitFor({ timeout: 60000 });
+    await scanState("/lesson-plan insert choice");
+    await choice.locator('button:has-text("넣지 않기")').click();
+    await visible('button:has-text("예시로 채우기")').click();
+    await visible('button:has-text("AI 피드백 받기")').click();
+    await visible('[data-testid="lesson-plan-result"]').waitFor({ timeout: 60000 });
+    await scanState("/lesson-plan result + past attempts");
+
+    // 구간 다시 연습 화면: 영상 넣는 방법(카메라·파일) · 올린 뒤 · 확인 결과와 연습 기록
+    await page.goto(`${t.base}/`);
+    await selectVideo(page, t.assets.video);
+    await analyze(page, { waitSaved: true });
+    await visible('[role=tab]:has-text("구간 피드백")').click();
+    await visible('section:has(h2:text("구간별 피드백")) button:has-text("이 장면 다시 연습")').first().click();
+    await page.waitForURL("**/practice");
+    await visible("text=소리 내어 해 보기").waitFor();
+    await scanState("/practice camera tab");
+    await visible('[role=tab]:has-text("파일로 올리기")').click();
+    await scanState("/practice file tab");
+    await page.setInputFiles('input[type=file][accept^="video"]', t.assets.video);
+    await page.locator('video[aria-label="이번 연습 영상"]').waitFor();
+    await scanState("/practice clip loaded");
+    await visible('button:has-text("AI로 확인하기")').click();
+    await visible('section[aria-label="확인 결과"]').waitFor({ timeout: 180000 });
+    await visible("text=이 결과를 분석 기록에 남겼어요.").waitFor();
+    await scanState("/practice result + attempts");
     // 새 분석 화면은 시험 유형마다 시간 조건 칸이 다르므로(예: 심층면접에만 긴 시간 프리셋) 유형별로도 확인
     await page.goto(`${t.base}/`);
     await page.waitForLoadState("networkidle");
