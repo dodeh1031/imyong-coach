@@ -60,3 +60,39 @@ test("실제 응답 점검: 기록 'JSON 내보내기' 파일·예전 형식·�
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("말투·칭찬 점검: 문장 부호가 없는 기록·다른 모드·개수가 모자란 경우는 건드리지 않고, 분명한 경우만 알림", async () => {
+  const { SAMPLE_REPORTS } = await importApp("src/lib/mock/sampleReport.ts");
+  const { lintReport } = await importApp("src/lib/quality/reportLint.ts");
+  const codes = (r) => lintReport(r, { durationSec: 900 }).map((i) => i.code);
+  const demo = (mutate) => {
+    const r = structuredClone(SAMPLE_REPORTS.demo);
+    mutate(r);
+    return r;
+  };
+  const respect4 = { score: 4, at: "02:00", evidence: "전 과정에서 경어를 유지합니다." };
+  const line = (text) => ({ start: "02:00", end: "02:05", text });
+  // 반말이어도 물음표가 없으면 세지 않음(전사에 문장 부호가 없는 경우를 탓하지 않음)
+  assert.deepEqual(codes(demo((r) => { r.transcript.push(line("지금 무엇이 보여 어떻게 해야 돼 어떤 게 큰 거 같아 이건 알겠어")); r.scores.posture.respect = respect4; })), []);
+  // 분명한 반말 질문이 두 번뿐이면 알리지 않음 / 세 번이면 알림
+  assert.deepEqual(codes(demo((r) => { r.transcript.push(line("지금 무엇이 보여? 어떻게 해야 돼?")); r.scores.posture.respect = respect4; })), []);
+  assert.deepEqual(codes(demo((r) => { r.transcript.push(line("지금 무엇이 보여? 어떻게 해야 돼? 어떤 게 큰 거 같아?")); r.scores.posture.respect = respect4; })), ["honorific_claim_vs_transcript"]);
+  // 같은 말이 심층면접 리포트에 있어도 수업실연 점검은 하지 않음
+  const interview = structuredClone(SAMPLE_REPORTS.interview);
+  interview.transcript.push(line("지금 무엇이 보여? 어떻게 해야 돼? 어떤 게 큰 거 같아? 잘했어요. 최고! 잘했습니다. 훌륭해요! 잘했어요. 최고!"));
+  assert.deepEqual(codes(interview), []);
+  // 칭찬: 단정 표현이 없거나, 한마디 칭찬이 다섯 번 이하이거나, 행동을 짚은 긴 칭찬이면 알리지 않음
+  // (샘플 기록에 이미 있는 칭찬 말은 '좋'으로 바꿔 세는 값을 0에서 시작하고, 다른 점검 결과는 보지 않음)
+  const praise = (evidence, ...lines) =>
+    demo((r) => {
+      for (const c of r.transcript) c.text = c.text.replace(/잘\s*했|잘\s*하셨|잘\s*해\s*(주|줬|줄)|최고|훌륭|멋져|멋지|대단/g, "좋");
+      lines.forEach((t) => r.transcript.push(line(t)));
+      r.scores.posture.praise = { score: 4, at: "03:00", evidence };
+    });
+  const flagged = (r) => codes(r).includes("praise_claim_vs_transcript");
+  const six = ["잘했어요.", "최고!", "잘했습니다.", "잘했어요.", "훌륭해요!", "최고!"];
+  assert.equal(flagged(praise("행동을 짚는 칭찬을 해 줍니다.", ...six)), false, "단정 표현 없음");
+  assert.equal(flagged(praise("구체적인 칭찬을 일관되게 제공합니다.", ...six.slice(0, 5))), false, "다섯 번 이하");
+  assert.equal(flagged(praise("구체적인 칭찬을 일관되게 제공합니다.", "팔을 끝까지 벌렸네요, 정말 잘했어요 지윤이가 천천히 해서 보기 좋아요.", ...six.slice(0, 5))), false, "행동을 짚은 긴 문장은 세지 않음");
+  assert.equal(flagged(praise("구체적인 칭찬을 일관되게 제공합니다.", ...six)), true, "여섯 번이면 알림");
+});

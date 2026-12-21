@@ -15,6 +15,8 @@ const LABEL: Record<LintCode, string> = {
   missing_opening: "두괄식 판정 빠짐",
   opening_not_in_transcript: "첫 문장 인용이 발화 기록에 없음",
   missing_tail_questions: "꼬리 질문 빠짐",
+  honorific_claim_vs_transcript: "경어 평가가 발화 기록과 어긋남",
+  praise_claim_vs_transcript: "칭찬 평가가 발화 기록과 어긋남",
 };
 
 /**

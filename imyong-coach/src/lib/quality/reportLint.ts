@@ -17,7 +17,9 @@ export type LintCode =
   | "unbalanced_segments"
   | "missing_opening"
   | "opening_not_in_transcript"
-  | "missing_tail_questions";
+  | "missing_tail_questions"
+  | "honorific_claim_vs_transcript"
+  | "praise_claim_vs_transcript";
 
 export interface LintIssue {
   code: LintCode;
@@ -43,6 +45,57 @@ function quoted(quote: string, transcriptText: string): boolean {
   if (q.length < 4) return true; // 너무 짧은 인용은 판단하지 않음
   return transcriptText.includes(q.slice(0, 12));
 }
+
+/* ── 말투·칭찬: 채점 근거가 발화 기록과 어긋나는지 (수업실연) ──
+ * 지시문의 [일관성 점검] '범위를 단정하는 표현은 반례를 확인' 규칙을 코드로 다시 봅니다.
+ * 한국어 말투는 정규식으로 완벽히 가릴 수 없으므로 '분명한 경우만' 잡도록 보수적으로 둡니다(놓치는 쪽을 택함):
+ *  - 점수가 높고(4점 이상) 발화 기록에 반례가 여러 번 있는데 근거가 그 사실을 전혀 언급하지 않을 때만 알림
+ *  - '?'로 끝나지 않는 반말, 문장 부호가 없는 기록은 세지 않음 */
+
+/** 해요체·합쇼체 어미(존댓말) */
+const POLITE_END = /(요|죠|니까|세요|시오)$/;
+/** 해체(반말) 어미: 보여·돼·같아·볼까·그렇지·어때 … */
+const BANMAL_END = /(어|아|야|여|지|니|냐|나|까|네|래|해|돼|봐|줘|데)$/;
+/** 발화 중 반말로 끝나는 질문 ('?'로 끝나는 말의 마지막 마디) */
+function banmalQuestions(chunks: { start: string; text: string }[]): { at: string; text: string; weak: boolean }[] {
+  const out: { at: string; text: string; weak: boolean }[] = [];
+  for (const c of chunks) {
+    for (const m of c.text.matchAll(/[^.?!…]+\?/g)) {
+      const clause = m[0].replace(/\?$/, "").split(/[,，]/).pop()!.trim();
+      const token = clause.split(/\s+/).pop() ?? "";
+      if (token && !POLITE_END.test(token) && BANMAL_END.test(token)) out.push({ at: c.start, text: m[0].trim(), weak: token.endsWith("까") });
+    }
+  }
+  return out;
+}
+
+/** 어느 수업에나 붙일 수 있는 칭찬 */
+const PRAISE_WORD = /잘\s*했|잘\s*하셨|잘\s*해\s*(주|줬|줄)|최고|훌륭|멋져|멋지|대단/;
+/** 칭찬 한마디만 한 짧은 문장 ("잘했어요.", "최고!", "어, 잘해 주었습니다.") — 행동을 짚은 긴 문장은 세지 않음 */
+function barePraise(chunks: { start: string; text: string }[]): { at: string; text: string }[] {
+  const out: { at: string; text: string }[] = [];
+  for (const c of chunks) {
+    for (const sentence of c.text.split(/[.?!…]+/)) {
+      if (squash(sentence).length <= 12 && PRAISE_WORD.test(sentence)) out.push({ at: c.start, text: sentence.trim() });
+    }
+  }
+  return out;
+}
+
+const MIN_BANMAL = 3;
+const MIN_BARE_PRAISE = 6;
+/** 근거가 반말이 나온 사실을 이미 말하고 있으면 모순이 아님 */
+const ACK_BANMAL = /반말|혼용|섞|간헐|예외|일부|가끔|때때로/;
+/** 근거가 칭찬이 상투적이라는 사실을 이미 말하고 있으면 모순이 아님 */
+const ACK_BARE_PRAISE = /상투|막연|형식|반복|일반적|단순|판에 박/;
+/** '일관되게 구체적인 칭찬' 같은 단정 */
+const CLAIM_CONSISTENT = /일관|꾸준|항상|매번|모든|전\s*과정|내내|시종/;
+
+const eg = (list: { at: string; text: string }[]) =>
+  list
+    .slice(0, 2)
+    .map((x) => `${x.at} "${x.text.length > 18 ? `…${x.text.slice(-16)}` : x.text}"`)
+    .join(", ");
 
 export function lintReport(report: AnalysisReport, opts: { durationSec?: number | null } = {}): LintIssue[] {
   const issues: LintIssue[] = [];
@@ -98,6 +151,34 @@ export function lintReport(report: AnalysisReport, opts: { durationSec?: number 
       const ev = v.evidence.trim();
       const concrete = /["“'‘「]/.test(ev) || Boolean(v.at) || /\d{1,2}:\d{2}/.test(ev) || ev.includes("확인되지 않");
       if (ev.length < 12 || (VAGUE.test(ev) && !concrete)) add("vague_evidence", path, `근거가 막연합니다: "${ev.slice(0, 40)}"`);
+    }
+  }
+
+  // 수업실연: 말투(경어)·칭찬 근거가 발화 기록과 어긋나는지
+  if (report.mode === "demo" && hasTranscript) {
+    const respect = report.scores.posture?.respect;
+    if (respect && respect.score >= 4 && !ACK_BANMAL.test(respect.evidence)) {
+      // '…볼까?'는 흔한 말버릇이라 약한 반례로만 두고, 분명한 반말('…보여?'·'…돼?'·'…같아?')이 여러 번일 때만 알림
+      const found = banmalQuestions(transcript);
+      const strong = found.filter((x) => !x.weak);
+      if (strong.length >= MIN_BANMAL) {
+        add(
+          "honorific_claim_vs_transcript",
+          "scores.posture.respect",
+          `경어 · 존중이 ${respect.score}점인데 발화 기록에 반말로 끝나는 질문이 ${strong.length}번 있고(${eg(strong)}) 근거는 반말을 언급하지 않습니다.`,
+        );
+      }
+    }
+    const praise = report.scores.posture?.praise;
+    if (praise && praise.score >= 4 && CLAIM_CONSISTENT.test(praise.evidence) && !ACK_BARE_PRAISE.test(praise.evidence)) {
+      const found = barePraise(transcript);
+      if (found.length >= MIN_BARE_PRAISE) {
+        add(
+          "praise_claim_vs_transcript",
+          "scores.posture.praise",
+          `긍정적 칭찬이 ${praise.score}점이고 근거는 칭찬이 일관되다고 쓰지만 발화 기록에 "잘했어요"처럼 한마디뿐인 칭찬이 ${found.length}번 있고(${eg(found)}) 근거는 그 사실을 언급하지 않습니다.`,
+        );
+      }
     }
   }
 
