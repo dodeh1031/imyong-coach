@@ -45,7 +45,7 @@ export function SaveRecordingButton({ className }: { className?: string }) {
         disabled={busy}
         title="녹화 원본을 내 컴퓨터(드라이브 폴더 등)에 저장해요. 새로고침하거나 창을 닫으면 원본은 사라져요."
         className={clsx(
-          "flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium ring-1 disabled:opacity-60",
+          "flex min-h-8 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium ring-1 disabled:opacity-60",
           saved
             ? "text-emerald-700 ring-emerald-200 hover:bg-emerald-50"
             : "bg-indigo-600 text-white ring-indigo-600 hover:bg-indigo-700",

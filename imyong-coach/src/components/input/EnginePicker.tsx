@@ -160,7 +160,6 @@ function ChatgptCard({ onChanged }: { onChanged: () => void }) {
               <div className="mt-2">
                 <Button
                   label="확인"
-                  size="sm"
                   clickAction={async () => {
                     await post({ action: "welcomed" });
                     load();
@@ -194,7 +193,6 @@ function ChatgptCard({ onChanged }: { onChanged: () => void }) {
           <Button
             label="연결 해제"
             variant="ghost"
-            size="sm"
             isDisabled={busy}
             onClick={async () => {
               const r = await post({ action: "disconnect" });

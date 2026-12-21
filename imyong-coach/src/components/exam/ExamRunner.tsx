@@ -539,7 +539,6 @@ export function ExamRunner() {
               {error}
               <Button
                 label="녹화 다시 시도"
-                size="sm"
                 onClick={() => {
                   setError(null);
                   void openCamera();
@@ -603,7 +602,7 @@ export function ExamRunner() {
                           <Volume2 className="size-3.5 animate-pulse" aria-hidden /> 읽는 중 · 녹화 소리 잠시 꺼짐
                         </span>
                       )}
-                      <Button label="다시 듣기" size="sm" isDisabled={reading} icon={<Volume2 className="size-3.5" aria-hidden />} onClick={() => void speakInstant()} />
+                      <Button label="다시 듣기" isDisabled={reading} icon={<Volume2 className="size-3.5" aria-hidden />} onClick={() => void speakInstant()} />
                     </span>
                   )}
                 </div>
