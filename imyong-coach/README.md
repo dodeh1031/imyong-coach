@@ -57,6 +57,16 @@ npm run dev                 # http://localhost:3000 (이 컴퓨터에서만 접�
 | `npm run eval` | 피드백 평가셋 — 일부러 망친 리포트를 자동 점검이 잡아내는지, 지시문 핵심 규칙이 남아 있는지, `evals/recorded/`의 실제 AI 응답 품질 |
 | `npm run e2e` | 자동 점검 — 가짜 Gemini로 주요 기능 전체를 확인(실제 API·비용 없음). 자세한 내용은 [`e2e/README.md`](e2e/README.md) |
 
+### 실제 AI 응답 점검하기 (`evals/recorded/`)
+
+실제 키로 분석한 결과의 품질(근거 없는 인용·점수와 장면 평가 불일치·막연한 근거 등)을 같은 기준으로 모아 보는 방법입니다.
+
+1. 분석 기록 화면(`/history`)에서 기록 오른쪽의 **JSON 내보내기** 단추로 파일을 받습니다(전체 백업 파일도 됩니다).
+2. 그 파일을 `imyong-coach/evals/recorded/` 폴더에 그대로 넣습니다(파일 이름은 아무거나).
+3. `npm run eval` — 기록마다 `[모델 · 지시문 버전] 문제 N개`와 문제 종류별 개수가 나옵니다. 같은 영상을 모델·지시문 버전별로 넣으면 서로 비교됩니다. `npm run eval -- --max-issues 3`처럼 기준을 주면 문제가 그보다 많은 응답이 실패로 표시됩니다.
+
+이 폴더의 `.json` 파일은 **git에 올라가지 않습니다**(저장소가 공개이고, 파일에 내가 말한 내용·문제 글이 들어 있어서). 내 컴퓨터에서만 쓰는 점검용입니다.
+
 ## 기술 스택
 
 Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4 · zustand(세션 상태) · zod(리포트 스키마) · `@ffmpeg/ffmpeg`(브라우저 압축) · `@google/genai`(Gemini File API · Structured Output) · lucide-react(아이콘) · Pretendard(글꼴, SIL OFL 1.1 — `pretendard` 패키지를 프로그램 안에 포함해 인터넷 없이도 어느 컴퓨터에서나 같은 글꼴로 보이며, 화면에 나온 글자 조각만 불러옴)
