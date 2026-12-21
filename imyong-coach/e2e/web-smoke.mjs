@@ -3,6 +3,8 @@
 //   + Gemini 키(가짜)로 지도안 손글씨 사진 옮겨 적기: 오류는 기술 정보와 함께 안내, 서버 혼잡(503)은 자동으로 다시 요청
 //   + Gemini 키(가짜)로 영상 바로 분석: 파일 올리기 → 스트리밍 분석 1번, 점수 안정화를 켜면 같은 요청을 2번 보내 평균
 //   + 같은 Gemini 키로 연결 테스트(성공·키 오류) · 구간 다시 연습(영상 올려 확인 → 기록에 남김) · 지도안 AI 피드백(글만 전송)
+//   + OpenAI·Claude·Grok 키(가짜)로 채점: 영상 인식은 Gemini, 채점만 그 회사로 직접 요청 (Claude가 혼잡하면 자동으로 다시 요청)
+//   + OpenRouter만 연결했을 때 구간 다시 연습: 영상을 OpenRouter의 영상 모델로 확인
 // 실제 OpenRouter·Gemini·비용 없음 — 브라우저의 openrouter.ai·generativelanguage.googleapis.com 요청을 가로채 가짜 응답. 화면 사진은 ../docs/screenshots/web-*.png
 //   node e2e/web-smoke.mjs   (웹판을 .next-web에 빌드해 실행)
 import { execFileSync, spawn } from "node:child_process";
@@ -31,6 +33,20 @@ delete sample.mode;
 const perception = { transcript: sample.transcript, observations: [{ start: "00:05", end: "00:20", kind: "시선", note: "카메라를 바라봄" }], setting: "휴대폰 앞 카메라" };
 delete sample.transcript;
 const calls = [];
+// 구간 다시 연습의 가짜 AI 답 (Gemini·OpenRouter 두 경로에서 같이 씀)
+const practiceOut = {
+  transcript: [
+    { at: "0:02", text: "자, 친구를 만나면 어떻게 인사할까요?" },
+    { at: "00:06", text: "(잠시 기다림) 손을 흔들어도 좋아요." },
+  ],
+  verdict: "partly",
+  score: 3,
+  good: ["발문 뒤 3초 정도 기다렸어요."],
+  remaining: ["반응을 칭찬하는 말이 짧아요."],
+  nextTry: "학생이 반응하면 '손을 흔들어 인사했구나!'처럼 행동을 짚어 칭찬해 보세요.",
+  summary: "기다림은 좋아졌지만 칭찬이 아직 짧아요.",
+};
+const orVideoCalls = []; // OpenRouter로 간 영상 요청: 인식인지 구간 연습인지 구분해 기록
 
 const browser = await chromium.launch();
 let failed = false;
@@ -65,7 +81,11 @@ try {
     if (url.pathname === "/api/v1/chat/completions") {
       const body = JSON.parse(req.postData() ?? "{}");
       const hasVideo = JSON.stringify(body.messages).includes('"video_url"');
-      if (hasVideo) return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ choices: [{ message: { content: JSON.stringify(perception) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } }) });
+      if (hasVideo) {
+        const isPractice = JSON.stringify(body.messages).includes("구간 다시 연습");
+        orVideoCalls.push({ kind: isPractice ? "practice" : "perception", model: body.model, text: JSON.stringify(body.messages).slice(0, 200000) });
+        return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ choices: [{ message: { content: JSON.stringify(isPractice ? practiceOut : perception) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } }) });
+      }
       const text = JSON.stringify(sample);
       const chunks = [];
       for (let i = 0; i < text.length; i += 3000) chunks.push(`data: ${JSON.stringify({ choices: [{ delta: { content: text.slice(i, i + 3000) } }] })}\n\n`);
@@ -140,6 +160,34 @@ try {
     check(chatCalls() - before === 3, `stabilization on the web: one perception + two gradings (${chatCalls() - before} calls)`);
     check((await page.getByText(/2회 채점 평균/).count()) > 0, "completion card says 2 runs averaged");
     check(errors.length === 0, `no page errors after stabilization ${JSON.stringify(errors)}`);
+  }
+
+  // ── 웹판 OpenRouter만 연결: 구간 다시 연습은 올린 영상을 OpenRouter의 영상 모델로 확인 (Gemini 키 없음) ──
+  {
+    const practiceBefore = orVideoCalls.filter((c) => c.kind === "practice").length;
+    try {
+      await page.getByRole("tab", { name: /구간 피드백/ }).click();
+      await page.locator('button:has-text("이 장면 다시 연습") >> visible=true').first().click();
+      await page.waitForURL("**/practice");
+      await page.getByRole("tab", { name: "파일로 올리기" }).click();
+      await page.setInputFiles('input[type=file][accept^="video"]', assets.video);
+      await page.locator('video[aria-label="이번 연습 영상"]').waitFor();
+      await page.locator('button:has-text("AI로 확인하기") >> visible=true').click();
+      const result = page.locator('section[aria-label="확인 결과"]');
+      await result.waitFor({ timeout: 120_000 });
+      await result.locator("text=이 결과를 분석 기록에 남겼어요.").waitFor({ timeout: 15_000 });
+      const shown = await result.innerText();
+      const pr = orVideoCalls.filter((c) => c.kind === "practice");
+      check(shown.includes("일부 개선") && shown.includes("기다림은 좋아졌지만"), "web practice (OpenRouter): verdict and summary shown");
+      check(pr.length - practiceBefore === 1 && pr.at(-1).model === "google/gemini-4-hydrogen" && pr.at(-1).text.includes("[지난 피드백]"), `web practice (OpenRouter): one request to the video model with the scene's earlier feedback (${pr.length - practiceBefore} / ${pr.at(-1)?.model})`);
+      const orec = (await localRecords(page)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+      check(orec.practice?.length === 1 && orec.practice[0].verdict === "partly", "web practice (OpenRouter): the attempt is stored on the analysis record");
+    } catch (err) {
+      const shown = await page.locator("[role=alert], [role=status]").allInnerTexts().catch(() => []);
+      console.log(`✗ web practice (OpenRouter): did not finish — screen: ${JSON.stringify(shown)} / url: ${page.url()} / video requests: ${JSON.stringify(orVideoCalls.map((c) => c.kind))} / page errors: ${JSON.stringify(errors)}`);
+      throw err;
+    }
+    check(errors.length === 0, `web practice (OpenRouter): no page errors ${JSON.stringify(errors)}`);
   }
 
   // ── 웹판 지도안 손글씨 옮겨 적기: 브라우저가 내 Gemini 키로 사진을 직접 읽음 (새 브라우저 상태에서 키 붙여 넣기부터) ──
@@ -245,20 +293,8 @@ try {
     const G = "https://generativelanguage.googleapis.com";
     const expose = { "Access-Control-Expose-Headers": "x-goog-upload-url, x-goog-upload-status" };
     const { SAMPLE_LESSON_PLAN_RESULT } = await importApp("src/lib/mock/sampleLessonPlan.ts");
-    const practiceOut = {
-      transcript: [
-        { at: "0:02", text: "자, 친구를 만나면 어떻게 인사할까요?" },
-        { at: "00:06", text: "(잠시 기다림) 손을 흔들어도 좋아요." },
-      ],
-      verdict: "partly",
-      score: 3,
-      good: ["발문 뒤 3초 정도 기다렸어요."],
-      remaining: ["반응을 칭찬하는 말이 짧아요."],
-      nextTry: "학생이 반응하면 '손을 흔들어 인사했구나!'처럼 행동을 짚어 칭찬해 보세요.",
-      summary: "기다림은 좋아졌지만 칭찬이 아직 짧아요.",
-    };
     const fakeFile = { name: "files/web-smoke", uri: `${G}/v1beta/files/web-smoke`, mimeType: "video/mp4" };
-    const wlog = { starts: 0, finalizes: 0, gets: 0, streams: [], generates: [] };
+    const wlog = { starts: 0, finalizes: 0, gets: 0, streams: [], generates: [], providers: [] };
     let badKey = false; // true면 글 생성 요청을 '키가 올바르지 않음'(400)으로 거절
     // 점수 안정화로 보낸 두 요청 중 뒤에 온 것은 첫 항목 점수를 1점 바꿔 보내서, 평균·두 번의 결과가 기록에 남는지 확인
     let varyNth = 0;
@@ -300,10 +336,10 @@ try {
         const parts = (payload.contents ?? []).flatMap((c) => c.parts ?? []);
         const userText = parts.map((x) => x.text ?? "").join("\n");
         const system = JSON.stringify(payload.systemInstruction ?? "");
-        const kind = userText.includes("[연결 점검]") ? "check" : system.includes("구간 다시 연습") ? "practice" : system.includes("교수·학습과정안 작성' 코치") ? "lessonPlan" : "other";
+        const kind = userText.includes("[연결 점검]") ? "check" : system.includes("기록자") ? "perception" : system.includes("구간 다시 연습") ? "practice" : system.includes("교수·학습과정안 작성' 코치") ? "lessonPlan" : "other";
         wlog.generates.push({ kind, pathname: url.pathname, parts, userText, system });
         if (badKey) return route.fulfill({ status: 400, headers: cors, body: JSON.stringify({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } }) });
-        const out = kind === "check" ? "OK" : kind === "practice" ? JSON.stringify(practiceOut) : kind === "lessonPlan" ? JSON.stringify(SAMPLE_LESSON_PLAN_RESULT) : null;
+        const out = kind === "check" ? "OK" : kind === "perception" ? JSON.stringify(perception) : kind === "practice" ? JSON.stringify(practiceOut) : kind === "lessonPlan" ? JSON.stringify(SAMPLE_LESSON_PLAN_RESULT) : null;
         if (out === null) return route.fulfill({ status: 404, headers: cors, body: JSON.stringify({ error: { code: 404, message: `web-smoke: unexpected generateContent (${url.pathname})`, status: "NOT_FOUND" } }) });
         return route.fulfill({
           status: 200,
@@ -444,6 +480,79 @@ try {
       const shown = await wpage.locator("[role=alert], [role=status]").allInnerTexts().catch(() => []);
       console.log(`✗ web lesson plan: did not finish — screen: ${JSON.stringify(shown)} / requests: ${JSON.stringify(wlog.generates.map((g) => g.kind))} / page errors: ${JSON.stringify(werrors)}`);
       throw err;
+    }
+
+    // ⑤ 채점만 다른 회사에 맡기기(OpenAI·Claude·Grok 키): 영상 인식은 Gemini 한 번, 채점 요청은 그 회사로 브라우저에서 바로 — 영상은 채점 쪽에 가지 않음
+    const providerKeys = {
+      openai: { label: "OpenAI", key: "sk-FAKEopenaiFAKE1234567890", model: "gpt-fake-1", host: "https://api.openai.com", path: "/v1/responses" },
+      anthropic: { label: "Claude", key: "sk-ant-FAKEclaudeFAKE1234567890", model: "claude-fake-1", host: "https://api.anthropic.com", path: "/v1/messages" },
+      xai: { label: "Grok", key: "xai-FAKEgrokFAKE1234567890", model: "grok-fake-1", host: "https://api.x.ai", path: "/v1/responses" },
+    };
+    let claudeBusyLeft = 0; // 1이면 Claude의 첫 요청을 '과부하(529)'로 거절
+    const judged = JSON.stringify(sample);
+    const sse = (events) => events.map(([name, data]) => `${name ? `event: ${name}\n` : ""}data: ${JSON.stringify(data)}\n\n`).join("");
+    const chunksOf = (text, n = 4) => Array.from({ length: n }, (_, i) => text.slice(Math.floor((text.length * i) / n), Math.floor((text.length * (i + 1)) / n)));
+    for (const host of new Set(Object.values(providerKeys).map((x) => x.host))) {
+      await wctx.route(`${host}/**`, async (route) => {
+        const req = route.request();
+        const url = new URL(req.url());
+        const cors = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" };
+        if (req.method() === "OPTIONS") {
+          return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type, accept, x-api-key, anthropic-version, anthropic-dangerous-direct-browser-access" } });
+        }
+        const body = JSON.parse(req.postData() ?? "{}");
+        wlog.providers.push({ host: url.origin, path: url.pathname, headers: req.headers(), body });
+        if (req.method() === "POST" && url.pathname === "/v1/responses") {
+          const events = chunksOf(judged).map((delta) => ["response.output_text.delta", { type: "response.output_text.delta", delta }]);
+          events.push(["response.completed", { type: "response.completed", response: { usage: { input_tokens: 20000, output_tokens: 9000, output_tokens_details: { reasoning_tokens: 3000 } } } }]);
+          return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": "text/event-stream" }, body: sse(events) });
+        }
+        if (req.method() === "POST" && url.pathname === "/v1/messages") {
+          if (claudeBusyLeft > 0) {
+            claudeBusyLeft--;
+            return route.fulfill({ status: 529, headers: cors, body: JSON.stringify({ type: "error", error: { type: "overloaded_error", message: "Overloaded" } }) });
+          }
+          const events = [["message_start", { type: "message_start", message: { usage: { input_tokens: 18000 } } }]];
+          for (const text of chunksOf(judged)) events.push(["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } }]);
+          events.push(["message_delta", { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 8000 } }], ["message_stop", { type: "message_stop" }]);
+          return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": "text/event-stream" }, body: sse(events) });
+        }
+        return route.fulfill({ status: 404, headers: cors, body: JSON.stringify({ error: { message: `web-smoke: no route ${req.method()} ${url.pathname}` } }) });
+      });
+    }
+    for (const [id, cfg] of Object.entries(providerKeys)) {
+      // 키·모델 이름을 저장하고 '샘플 문제로 바로 연습하기'로 그 엔진을 골라 시작
+      await wpage.goto(`${base}/setup`);
+      await wpage.getByText("API 키 붙여넣기", { exact: true }).first().click();
+      await wpage.getByRole("radio", { name: cfg.label, exact: true }).click();
+      await wpage.getByLabel("키", { exact: true }).fill(cfg.key);
+      await wpage.getByLabel("모델 이름").fill(cfg.model);
+      await wpage.getByRole("button", { name: "저장", exact: true }).click();
+      await wpage.getByRole("button", { name: "샘플 문제로 바로 연습하기" }).click({ timeout: 30_000 });
+      await wpage.waitForURL(`${base}/`);
+      await wpage.setInputFiles('input[type=file][accept^="video"]', assets.video);
+      await wpage.locator("text=test-40s.mp4 >> visible=true").first().waitFor();
+      if (id === "anthropic") claudeBusyLeft = 1;
+      const label = `web ${cfg.label} judge`;
+      // 지난 기록이 쌓인 뒤의 입력 화면: '지난 연습과 비교' 칸의 긴 기록 이름이 화면 폭을 밀어내지 않음
+      const homeOverflow = await wpage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      check(homeOverflow <= 1, `${label}: input screen with past records does not scroll sideways (${homeOverflow}px)`);
+      const before = { providers: wlog.providers.length, perceive: wlog.generates.filter((g) => g.kind === "perception").length, streams: wlog.streams.length };
+      await analyzeOnce();
+      const mine = wlog.providers.slice(before.providers);
+      const judgeCalls = mine.filter((c) => c.host === cfg.host && c.path === cfg.path);
+      check(wlog.generates.filter((g) => g.kind === "perception").length - before.perceive === 1 && wlog.streams.length === before.streams, `${label}: video read once by Gemini, not graded by Gemini directly`);
+      check(judgeCalls.length === (id === "anthropic" ? 2 : 1) && mine.length === judgeCalls.length, `${label}: grading went straight to ${cfg.host}${id === "anthropic" ? " (busy once → retried automatically)" : ""} (${judgeCalls.length} request(s))`);
+      const last = judgeCalls.at(-1);
+      const text = id === "anthropic" ? last.body.messages?.[0]?.content?.at(-1)?.text : last.body.input?.[0]?.content?.[0]?.text;
+      check(last.body.model === cfg.model && String(text).includes("[발화 기록]") && !JSON.stringify(last.body).includes("files/web-smoke"), `${label}: the typed model name and the transcript are sent, the uploaded video is not`);
+      check(id === "anthropic" ? last.headers["x-api-key"] === cfg.key && last.headers["anthropic-dangerous-direct-browser-access"] === "true" && Boolean(last.headers["anthropic-version"]) : last.headers.authorization === `Bearer ${cfg.key}`, `${label}: the key goes only in this company's request header`);
+      const card = await wpage.getByText("AI 분석 완료").first().locator("xpath=../..").innerText();
+      // 카드는 모델 이름을 보기 좋게 바꿔 보여 줌 (gpt-fake-1 → Gpt Fake 1)
+      const shownModel = cfg.model.split("-").map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(" ");
+      check(card.includes("2단계(영상 인식") && card.includes(shownModel), `${label}: completion card shows two-stage with the model name (${shownModel})`);
+      const jrec = (await localRecords(wpage)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+      check(jrec.meta.engine === id && jrec.meta.model === cfg.model && jrec.meta.perception?.by === "gemini" && jrec.report.transcript?.length > 0, `${label}: record saved with engine ${id} and the Gemini-read transcript`);
     }
     check(werrors.length === 0, `web direct Gemini: no page errors ${JSON.stringify(werrors)}`);
     await wctx.close();
