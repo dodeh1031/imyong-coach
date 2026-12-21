@@ -218,6 +218,38 @@ export default async function run(t) {
     t.ok(r.unnamed.length === 0, `problem save form open: every control has a name ${JSON.stringify(r.unnamed)}`);
     // 실전 모드 준비 화면: 문제를 보관해 두면 시험 유형마다 시간 칸·문제 고르기·스위치가 나타나므로 유형별로, 문제 목록을 연 모습까지 확인
     await storeProblem(page, "휴대폰 확인 문제");
+    // 문제가 6개를 넘으면 보관함 위쪽에 '문제 찾기' 검색칸이 나타나므로, 5개를 더 보관해 그 칸의 크기·이름·화면 폭을 확인
+    for (let i = 2; i <= 6; i++) {
+      // 보관하면 그 문제와 연결된 상태가 되므로, 연결을 끊어야 '이 문제 보관하기'가 다시 나타남
+      const unlink = page.getByRole("button", { name: "연결 끊기" });
+      if (await unlink.isVisible().catch(() => false)) await unlink.click();
+      const nameBox = page.getByRole("textbox", { name: "문제 이름" });
+      if (!(await nameBox.isVisible().catch(() => false))) await page.getByRole("button", { name: "이 문제 보관하기" }).click();
+      await nameBox.waitFor();
+      await storeProblem(page, `휴대폰 확인 문제 ${i}`);
+    }
+    const search = page.getByRole("searchbox", { name: "문제 찾기" });
+    if (!(await search.isVisible().catch(() => false))) {
+      // 연결된 상태면 '다른 문제', 아니면 '보관함에서 불러오기'가 보관함을 여는 단추
+      await page.getByRole("button", { name: /^(다른 문제|보관함에서 불러오기)/ }).click();
+    }
+    await search.waitFor();
+    r = await page.evaluate(scanLayout);
+    // 입력 칸과 그것을 감싼 상자들의 높이(Astryx는 테두리·포커스 표시를 바깥 상자에 그림). 테두리나 그림자가 있는 가장 안쪽 상자를 '눌러서 적는 영역'으로 봄
+    const chain = await search.evaluate((el) => {
+      const out = [];
+      for (let e = el, n = 0; e && n < 4; e = e.parentElement, n++) {
+        const cs = getComputedStyle(e);
+        out.push({ tag: e.tagName.toLowerCase(), h: Math.round(e.getBoundingClientRect().height), edge: parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow !== "none" });
+      }
+      return out;
+    });
+    const box = chain.find((c) => c.edge) ?? chain[0];
+    const wrapH = box.h;
+    t.ok((await widenedBy(page)) === 0, `problem list (6+) open: screen not widened (${await widenedBy(page)}px)`);
+    t.ok(r.small.length === 0, `problem list (6+) open: tap targets at least 32px ${JSON.stringify(r.small)}`);
+    t.ok(r.unnamed.length === 0, `problem list (6+) open: every control has a name ${JSON.stringify(r.unnamed)}`);
+    t.ok(wrapH >= 32, `problem search box at least 32px tall (${JSON.stringify(chain)})`);
     await page.goto(`${t.base}/exam`);
     await page.waitForLoadState("networkidle");
     await chooseCard(page, /^수업나눔/); // 문제는 수업나눔으로 보관했고, 새로 열면 기본 유형(수업실연)부터 시작하므로

@@ -364,8 +364,7 @@ function ProblemList({
             type="search"
             label="문제 찾기"
             isLabelHidden
-            size="sm"
-            startIcon={<Search className="size-3.5" aria-hidden />}
+            startIcon={<Search className="size-4" aria-hidden />}
             value={query}
             onChange={setQuery}
             placeholder="문제 찾기"
