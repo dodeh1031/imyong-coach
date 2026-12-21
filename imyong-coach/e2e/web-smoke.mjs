@@ -120,6 +120,25 @@ try {
   check(csp.includes("connect-src 'self'") && csp.includes("https://openrouter.ai"), "CSP limits connections to the AI providers");
   check(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
 
+  // ── 웹판 점수 안정화: 영상 인식은 한 번, 채점만 두 번 → 평균 (예전에는 웹판이 이 설정을 무시했음) ──
+  {
+    const chatCalls = () => calls.filter((c) => c === "POST /api/v1/chat/completions").length;
+    const before = chatCalls();
+    // 휴대폰에서는 아래 탭 막대의 '연습'이 새 분석 화면
+    await page.getByRole("navigation", { name: "주요 화면" }).getByRole("link", { name: "연습" }).click();
+    await page.waitForURL(`${base}/`);
+    const advanced = page.locator('button[aria-controls="advanced-settings"] >> visible=true');
+    await advanced.waitFor();
+    if ((await advanced.getAttribute("aria-expanded")) !== "true") await advanced.click();
+    await page.getByRole("switch", { name: /점수 안정화/ }).check();
+    await page.locator('button:has-text("AI 분석 시작") >> visible=true').click();
+    await page.waitForURL("**/report");
+    await page.getByText("AI 분석 완료").first().waitFor({ timeout: 240_000 });
+    check(chatCalls() - before === 3, `stabilization on the web: one perception + two gradings (${chatCalls() - before} calls)`);
+    check((await page.getByText(/2회 채점 평균/).count()) > 0, "completion card says 2 runs averaged");
+    check(errors.length === 0, `no page errors after stabilization ${JSON.stringify(errors)}`);
+  }
+
   // ── 웹판 지도안 손글씨 옮겨 적기: 브라우저가 내 Gemini 키로 사진을 직접 읽음 (새 브라우저 상태에서 키 붙여 넣기부터) ──
   {
     const { SAMPLE_LESSON_PLAN_HANDWRITING } = await importApp("src/lib/mock/sampleLessonPlan.ts");

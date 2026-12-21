@@ -143,7 +143,7 @@ interface SessionState {
   timeLimitsLoaded: boolean;
   /** 화면에서 고른 분석 모델 (null = 서버 기본값) */
   modelChoice: string | null;
-  /** 점수 안정화: 두 번 채점해 평균 (비용 약 2배) */
+  /** 점수 안정화: 두 번 채점해 평균 (채점 비용 약 2배 — PC판·웹판 모두, Gemini 직접 분석·2단계 채점 모두) */
   stabilize: boolean;
   /** 채점 엔진 (gemini = 영상 직접 분석, 그 밖 = 2단계) */
   engine: EngineId;

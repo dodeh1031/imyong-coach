@@ -1,5 +1,5 @@
 // 채점 엔진: 2단계 분석(Gemini 인식 → OpenAI 형식 채점) · 결제 주체 표시 · ChatGPT 연결 카드
-import { selectVideo, chooseCard } from "../lib/app.mjs";
+import { analyze, chooseCard, localRecords, openAdvanced, selectVideo } from "../lib/app.mjs";
 
 export const title = "채점 엔진 · 2단계 분석 · 비용 주체 표시";
 
@@ -43,5 +43,24 @@ export default async function run(t) {
   t.ok((await visible("text=2단계(영상 인식").count()) === 0, "re-ran with Gemini directly");
   const streamedAfter = (await t.fake.log()).filter((x) => x.payload?.contents && !x.kind).length;
   t.ok(streamedAfter === streamed + 1, "Gemini direct analysis only after the user chose it (no silent fallback)");
+  t.step("4. 점수 안정화 + OpenAI: 영상 인식은 한 번, 채점만 두 번 → 평균");
+  await page.click("header >> text=새 분석");
+  await openAdvanced(page);
+  await page.getByRole("switch", { name: /점수 안정화/ }).check();
+  await chooseCard(page, "OpenAI");
+  const logBefore = (await t.fake.log()).length;
+  await analyze(page, { waitSaved: true });
+  const added = (await t.fake.log()).slice(logBefore);
+  const perceptions = added.filter((x) => x.kind === "perception").length;
+  const judges = added.filter((x) => x.kind === "responses");
+  t.ok(perceptions === 1 && judges.length === 2, `one perception + two judge calls (${perceptions}/${judges.length})`);
+  t.ok(added.filter((x) => x.payload?.contents && !x.kind).length === 0, "no direct Gemini analysis (video not sent twice)");
+  t.ok(judges.every((x) => String(x.payload.input[0].content[0].text).includes("[발화 기록]")), "both judge calls got the same transcript");
+  const card = await page.locator("text=AI 분석 완료").locator("xpath=../..").innerText();
+  t.ok(card.includes("2회 채점 평균") && card.includes("2단계(영상 인식"), "completion card: two-stage + 2 runs averaged");
+  const rec = (await localRecords(page)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+  const cells = Object.values(rec.report.scores).flatMap((a) => Object.values(a));
+  t.ok(cells.every((c) => c.runs?.length === 2) && rec.report.consistency?.runs === 2 && rec.meta.runs === 2, "scores keep both runs; consistency and meta.runs saved");
+
   t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
 }

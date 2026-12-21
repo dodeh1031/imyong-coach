@@ -34,7 +34,7 @@ export function AdvancedSettings() {
   const last = useLastCheck();
 
   const chips: { label: string; tone: Tone; hint: string }[] = [];
-  if (stabilize) chips.push({ label: "점수 안정화", tone: "on", hint: "같은 영상을 두 번 채점해 평균 내요 (비용 약 2배)" });
+  if (stabilize) chips.push({ label: "점수 안정화", tone: "on", hint: "같은 영상을 두 번 채점해 평균 내요 (채점 비용 약 2배)" });
   if (hasRequest) chips.push({ label: "요청 사항", tone: "on", hint: "AI에게 따로 적어 둔 요청이 있어요" });
   if (exemplars > 0) chips.push({ label: `모범 예시 ${exemplars}개`, tone: "on", hint: "저장해 둔 모범 피드백을 참고해서 채점해요" });
   if (!last) chips.push({ label: "연결 점검 전", tone: "warn", hint: "처음이면 열어서 ‘연결 점검’을 눌러, 키와 모델이 되는지 확인해 보세요" });
