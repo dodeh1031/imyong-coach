@@ -47,6 +47,7 @@ export async function runPromptContract() {
     ["지시문 버전 형식", /^\d{4}-\d{2}-\d{2}\.\d+$/.test(PROMPT_VERSION)],
     ["근거 중심(지어내지 않기)", interview.includes("지어내지 않습니다") && demo.includes("지어내지 않습니다")],
     ["인용은 발화 기록 그대로", interview.includes("발화 기록(transcript)에 적은 그대로 인용")],
+    ["범위를 단정하는 표현(전 과정·항상…)은 발화 기록에서 반례를 확인", [interview, demo, share].every((t) => t.includes("범위를 단정하는 표현") && t.includes("반례"))],
     ["critical ↔ 2점 이하 일관성 규칙", interview.includes("2점 이하") && interview.includes("strength")],
     ["면접: 두괄식 판정 지시", interview.includes("conclusionFirst")],
     ["면접: 꼬리 질문 지시", interview.includes("tailQuestions") && interview.includes("교사로서의 적성·교직관·인격 및 소양")],
