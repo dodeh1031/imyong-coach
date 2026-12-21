@@ -2,6 +2,7 @@
 // 웹판(Vercel) 점검: 휴대폰 크기(390px)에서 OpenRouter 로그인(가짜) → 샘플 문항 → 영상 올리기 → 2단계 분석 → 리포트
 //   + Gemini 키(가짜)로 지도안 손글씨 사진 옮겨 적기: 오류는 기술 정보와 함께 안내, 서버 혼잡(503)은 자동으로 다시 요청
 //   + Gemini 키(가짜)로 영상 바로 분석: 파일 올리기 → 스트리밍 분석 1번, 점수 안정화를 켜면 같은 요청을 2번 보내 평균
+//   + 같은 Gemini 키로 연결 테스트(성공·키 오류) · 구간 다시 연습(영상 올려 확인 → 기록에 남김) · 지도안 AI 피드백(글만 전송)
 // 실제 OpenRouter·Gemini·비용 없음 — 브라우저의 openrouter.ai·generativelanguage.googleapis.com 요청을 가로채 가짜 응답. 화면 사진은 ../docs/screenshots/web-*.png
 //   node e2e/web-smoke.mjs   (웹판을 .next-web에 빌드해 실행)
 import { execFileSync, spawn } from "node:child_process";
@@ -243,8 +244,22 @@ try {
     const wctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "ko-KR" });
     const G = "https://generativelanguage.googleapis.com";
     const expose = { "Access-Control-Expose-Headers": "x-goog-upload-url, x-goog-upload-status" };
+    const { SAMPLE_LESSON_PLAN_RESULT } = await importApp("src/lib/mock/sampleLessonPlan.ts");
+    const practiceOut = {
+      transcript: [
+        { at: "0:02", text: "자, 친구를 만나면 어떻게 인사할까요?" },
+        { at: "00:06", text: "(잠시 기다림) 손을 흔들어도 좋아요." },
+      ],
+      verdict: "partly",
+      score: 3,
+      good: ["발문 뒤 3초 정도 기다렸어요."],
+      remaining: ["반응을 칭찬하는 말이 짧아요."],
+      nextTry: "학생이 반응하면 '손을 흔들어 인사했구나!'처럼 행동을 짚어 칭찬해 보세요.",
+      summary: "기다림은 좋아졌지만 칭찬이 아직 짧아요.",
+    };
     const fakeFile = { name: "files/web-smoke", uri: `${G}/v1beta/files/web-smoke`, mimeType: "video/mp4" };
-    const wlog = { starts: 0, finalizes: 0, gets: 0, streams: [] };
+    const wlog = { starts: 0, finalizes: 0, gets: 0, streams: [], generates: [] };
+    let badKey = false; // true면 글 생성 요청을 '키가 올바르지 않음'(400)으로 거절
     // 점수 안정화로 보낸 두 요청 중 뒤에 온 것은 첫 항목 점수를 1점 바꿔 보내서, 평균·두 번의 결과가 기록에 남는지 확인
     let varyNth = 0;
     const directReport = (n) => {
@@ -279,6 +294,26 @@ try {
         wlog.gets++;
         return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ...fakeFile, state: "ACTIVE", expirationTime: new Date(Date.now() + 48 * 3_600_000).toISOString() }) });
       }
+      // 스트리밍이 아닌 생성: 연결 테스트 · 구간 다시 연습 · 지도안 피드백 (요청 내용으로 구분)
+      if (req.method() === "POST" && url.pathname.endsWith(":generateContent")) {
+        const payload = JSON.parse(req.postData() ?? "{}");
+        const parts = (payload.contents ?? []).flatMap((c) => c.parts ?? []);
+        const userText = parts.map((x) => x.text ?? "").join("\n");
+        const system = JSON.stringify(payload.systemInstruction ?? "");
+        const kind = userText.includes("[연결 점검]") ? "check" : system.includes("구간 다시 연습") ? "practice" : system.includes("교수·학습과정안 작성' 코치") ? "lessonPlan" : "other";
+        wlog.generates.push({ kind, pathname: url.pathname, parts, userText, system });
+        if (badKey) return route.fulfill({ status: 400, headers: cors, body: JSON.stringify({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } }) });
+        const out = kind === "check" ? "OK" : kind === "practice" ? JSON.stringify(practiceOut) : kind === "lessonPlan" ? JSON.stringify(SAMPLE_LESSON_PLAN_RESULT) : null;
+        if (out === null) return route.fulfill({ status: 404, headers: cors, body: JSON.stringify({ error: { code: 404, message: `web-smoke: unexpected generateContent (${url.pathname})`, status: "NOT_FOUND" } }) });
+        return route.fulfill({
+          status: 200,
+          headers: cors,
+          body: JSON.stringify({
+            candidates: [{ content: { role: "model", parts: [{ text: out }] }, finishReason: "STOP", index: 0 }],
+            usageMetadata: { promptTokenCount: 9000, candidatesTokenCount: 400, totalTokenCount: 9400 },
+          }),
+        });
+      }
       // 스트리밍 채점 (SSE): 샘플 리포트를 여러 조각으로
       if (req.method() === "POST" && url.pathname.endsWith(":streamGenerateContent")) {
         wlog.streams.push(url.pathname);
@@ -306,6 +341,18 @@ try {
     await wpage.getByText("API 키 붙여넣기", { exact: true }).first().click();
     await wpage.getByLabel("키", { exact: true }).fill("AIzaSyFAKEfakeFAKEfake1234567890abcdef");
     await wpage.getByRole("button", { name: "저장", exact: true }).click();
+
+    // ⓪ 연결 테스트: 저장한 Gemini 키로 짧은 요청을 보내 연결 확인 → 키가 틀리면 쉬운 말로 안내
+    await wpage.getByRole("button", { name: "연결 테스트" }).click({ timeout: 30_000 });
+    await wpage.locator('[role=status]:has-text("Gemini에 연결됐어요")').waitFor({ timeout: 30_000 });
+    check(wlog.generates.filter((g) => g.kind === "check").length === 1 && wlog.generates[0].pathname.includes("gemini-4-hydrogen"), "web connection test: one short request with the chosen model, success shown");
+    badKey = true;
+    await wpage.getByRole("button", { name: "연결 테스트" }).click();
+    const wrongKey = wpage.locator('[role=alert]:has-text("Gemini 키가 올바르지 않아요")');
+    await wrongKey.waitFor({ timeout: 30_000 });
+    check(true, "web connection test: a rejected key is explained in plain words");
+    badKey = false;
+
     await wpage.getByRole("button", { name: "샘플 문제로 바로 연습하기" }).click({ timeout: 30_000 });
     await wpage.waitForURL(`${base}/`);
     const analyzeOnce = async () => {
@@ -351,6 +398,53 @@ try {
     const first = wcells[0];
     check(first.runs[0] !== first.runs[1] && first.score === Math.round(((first.runs[0] + first.runs[1]) / 2) * 2) / 2, `web direct Gemini: the differing score is averaged (${JSON.stringify(first.runs)} → ${first.score})`);
     check(wrec.meta.usage && wrec.meta.usage.prompt === 60000, `web direct Gemini: token usage of both runs added up (${wrec.meta.usage?.prompt})`);
+
+    // ③ 구간 다시 연습: 리포트의 장면을 골라 그 부분만 다시 올리면 브라우저가 Gemini에 보내 확인 → 분석 기록에 남김
+    try {
+      await wpage.getByRole("tab", { name: /구간 피드백/ }).click();
+      await wpage.locator('button:has-text("이 장면 다시 연습") >> visible=true').first().click();
+      await wpage.waitForURL("**/practice");
+      await wpage.getByRole("tab", { name: "파일로 올리기" }).click();
+      await wpage.setInputFiles('input[type=file][accept^="video"]', assets.video);
+      await wpage.locator('video[aria-label="이번 연습 영상"]').waitFor();
+      const startsBefore = wlog.starts;
+      await wpage.locator('button:has-text("AI로 확인하기") >> visible=true').click();
+      const result = wpage.locator('section[aria-label="확인 결과"]');
+      await result.waitFor({ timeout: 120_000 });
+      await result.locator("text=이 결과를 분석 기록에 남겼어요.").waitFor({ timeout: 15_000 });
+      const shown = await result.innerText();
+      const pr = wlog.generates.filter((g) => g.kind === "practice");
+      check(shown.includes("일부 개선") && shown.includes("기다림은 좋아졌지만") && shown.includes("다음 시도에서 할 한 가지"), "web practice: verdict, summary and next-try tip shown");
+      check(wlog.starts - startsBefore === 1 && pr.length === 1, `web practice: the new clip was uploaded once, one check request (${wlog.starts - startsBefore} upload / ${pr.length} request)`);
+      check(pr[0]?.pathname.includes("gemini-4-hydrogen") && pr[0].parts.some((x) => x.fileData?.fileUri?.includes("web-smoke")), "web practice: Hydrogen, with the uploaded clip attached");
+      check(pr[0]?.userText.includes("[지난 피드백]") && pr[0].userText.includes("[개선 방법]"), "web practice: the scene's earlier feedback is in the request");
+      const prec = (await localRecords(wpage)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+      check(prec.practice?.length === 1 && prec.practice[0].verdict === "partly" && prec.practice[0].score === 3, "web practice: the attempt is stored on the analysis record");
+    } catch (err) {
+      const shown = await wpage.locator("[role=alert], [role=status]").allInnerTexts().catch(() => []);
+      console.log(`✗ web practice: did not finish — screen: ${JSON.stringify(shown)} / url: ${wpage.url()} / requests: ${JSON.stringify({ ...wlog, generates: wlog.generates.map((g) => g.kind) })} / page errors: ${JSON.stringify(werrors)}`);
+      throw err;
+    }
+
+    // ④ 지도안 AI 피드백: 쓴 글만 Gemini에 보냄(영상·사진 없음) → 점검표 결과
+    try {
+      await wpage.goto(`${base}/lesson-plan`);
+      await wpage.locator('button:has-text("예시로 채우기") >> visible=true').click();
+      const lpBefore = wlog.generates.filter((g) => g.kind === "lessonPlan").length;
+      await wpage.locator('button:has-text("AI 피드백 받기") >> visible=true').click();
+      const lp = wpage.locator('[data-testid="lesson-plan-result"]');
+      await lp.waitFor({ timeout: 60_000 });
+      const lpText = await lp.innerText();
+      const lpCalls = wlog.generates.filter((g) => g.kind === "lessonPlan");
+      check(["총평", "이렇게 고쳐 쓰세요", "연습용 점검표 점수", "실제 채점이 아닙니다"].every((w) => lpText.includes(w)), "web lesson plan: feedback shown (summary, rewrite tips, practice-only score)");
+      check(lpCalls.length - lpBefore === 1 && lpCalls[0].pathname.includes("gemini-4-hydrogen"), `web lesson plan: one request with Hydrogen (${lpCalls.length - lpBefore})`);
+      check(lpCalls[0].parts.length > 0 && lpCalls[0].parts.every((x) => typeof x.text === "string" && !x.fileData && !x.inlineData), "web lesson plan: only text is sent (no video or photos)");
+      check(lpCalls[0].userText.includes("그림 카드(AAC)"), "web lesson plan: the written plan is in the request");
+    } catch (err) {
+      const shown = await wpage.locator("[role=alert], [role=status]").allInnerTexts().catch(() => []);
+      console.log(`✗ web lesson plan: did not finish — screen: ${JSON.stringify(shown)} / requests: ${JSON.stringify(wlog.generates.map((g) => g.kind))} / page errors: ${JSON.stringify(werrors)}`);
+      throw err;
+    }
     check(werrors.length === 0, `web direct Gemini: no page errors ${JSON.stringify(werrors)}`);
     await wctx.close();
   }
