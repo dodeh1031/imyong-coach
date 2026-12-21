@@ -29,7 +29,7 @@ import { resolveJudge } from "@/lib/ai/engines";
 import { openRouterApi } from "@/lib/ai/engines";
 import { judgeRetryDelay } from "@/lib/ai/judges";
 import { openRouterModels, openRouterVideoJson, pickPerceptionModel } from "@/lib/ai/openrouter";
-import { judgeSystem, judgeToReport, judgeUserText, perceive, perceptionSchema } from "@/lib/ai/twoStage";
+import { judgeRepeated, judgeSystem, judgeUserText, perceive, perceptionSchema } from "@/lib/ai/twoStage";
 import { isLocalUpload, readLocalUpload } from "@/lib/server/localUploads";
 import { getEnv } from "@/lib/server/env";
 import { guardFailNdjson, guardRequest, isSpentError, meterAi } from "@/lib/server/guard";
@@ -37,8 +37,8 @@ import { log } from "@/lib/server/log";
 import { attachmentKind, attachmentMime, checkAttachmentFiles } from "@/lib/attachments";
 import { SAMPLE_REPORTS } from "@/lib/mock/sampleReport";
 import { getRubric } from "@/lib/rubrics";
-import { buildResponseSchema, type AnalysisReport } from "@/lib/schema/report";
-import { mergeRuns } from "@/lib/consistency";
+import { buildResponseSchema } from "@/lib/schema/report";
+import { runRepeated } from "@/lib/consistency";
 
 /**
  * POST /api/gemini/analyze  (multipart: payload(JSON), image?(문제지))
@@ -141,6 +141,8 @@ export async function POST(request: Request) {
       };
       const baseRequest = { model, contents: [createUserContent(parts)] };
 
+      // 점수 안정화: 같은 채점을 두 번 해서 평균 (Gemini 직접 분석은 영상을 두 번 보내고, 2단계는 채점만 두 번)
+      const repeat: 1 | 2 = payload.repeat === 2 ? 2 : 1;
       if (engine !== "gemini") {
         // 2단계: ① Gemini가 영상에서 발화·비언어 행동만 기록 → ② 고른 엔진이 같은 채점표·지시문으로 채점
         const target = await resolveJudge(engine, getEnv());
@@ -184,9 +186,13 @@ export async function POST(request: Request) {
                 );
                 return { perception: r.value, usage: r.usage };
               })();
-        send({ type: "status", message: `② ${target.label}이(가) 채점표로 리포트를 쓰는 중… (${target.paidBy === "user-plan" ? "ChatGPT 플랜 사용" : "API 키 사용"})` });
+        send({
+          type: "status",
+          message: `② ${target.label}이(가) 채점표로 리포트를 ${repeat === 2 ? "두 번 " : ""}쓰는 중… (${target.paidBy === "user-plan" ? "ChatGPT 플랜 사용" : "API 키 사용"}${repeat === 2 ? " · 점수 안정화" : ""})`,
+        });
         let lastProgress = 0;
-        const { report, usage } = await judgeToReport({
+        const { report, usage, runs } = await judgeRepeated({
+          repeat,
           judge: target.judge,
           system: judgeSystem(systemInstruction, payload.mode, previous?.items.map((p) => p.id) ?? []),
           userText: judgeUserText(userPrompt, perception),
@@ -225,6 +231,7 @@ export async function POST(request: Request) {
             elapsedMs: Date.now() - started,
             usage,
             schemaFallback: true,
+            ...(repeat === 2 ? { runs } : {}),
           },
         });
         return;
@@ -232,7 +239,6 @@ export async function POST(request: Request) {
 
       // 아래는 영상 직접 분석 (Gemini 키 필요)
       if (!ai) throw new GeminiError("NO_API_KEY", NO_KEY_MESSAGE);
-      const repeat = payload.repeat === 2 ? 2 : 1;
       const pl = payload;
       const waitingMessage =
         repeat === 2
@@ -325,25 +331,8 @@ export async function POST(request: Request) {
         return { report: toReport(parseModelJson(text), pl.mode, pl.durationSec, previous), usage: toUsage(usage) };
       };
 
-      let report: AnalysisReport;
-      let usage: TokenUsage | null;
-      let runs = 1;
-      if (repeat === 1) {
-        ({ report, usage } = await runOnce(0));
-      } else {
-        // 점수 안정화: 같은 요청을 두 번 동시에 보내 점수를 평균 (한쪽이 실패하면 성공한 결과만)
-        const settled = await Promise.allSettled([runOnce(0), runOnce(1)]);
-        if (signal.aborted) return;
-        const ok = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-        if (ok.length === 0) throw (settled[0] as PromiseRejectedResult).reason;
-        if (ok.length < settled.length) console.warn("[api/gemini/analyze] one of two runs failed:", settled.find((r) => r.status === "rejected"));
-        report = mergeRuns(
-          ok.map((o) => o.report),
-          getRubric(pl.mode),
-        );
-        usage = sumUsage(ok.map((o) => o.usage));
-        runs = ok.length;
-      }
+      // 점수 안정화: 같은 요청을 두 번 동시에 보내 점수를 평균 (한쪽이 실패하면 성공한 결과만)
+      const { report, usage, runs } = await runRepeated({ repeat, mode: pl.mode, signal, run: runOnce });
 
       log.info("analyze.done", {
         user: caller.id,
@@ -383,14 +372,6 @@ export async function POST(request: Request) {
       send({ type: "error", code: e.code, message: e.message, detail: e.detail });
     }
   });
-}
-
-/** 여러 번 채점한 토큰 사용량 합계 (비용 계산용) */
-function sumUsage(list: (TokenUsage | null)[]): TokenUsage | null {
-  const present = list.filter((u): u is TokenUsage => u !== null);
-  if (present.length === 0) return null;
-  const add = (k: keyof TokenUsage) => (present.some((u) => u[k] !== null) ? present.reduce((sum, u) => sum + (u[k] ?? 0), 0) : null);
-  return { prompt: add("prompt"), output: add("output"), thoughts: add("thoughts"), total: add("total") };
 }
 
 function toUsage(u: GenerateContentResponseUsageMetadata | undefined): TokenUsage | null {

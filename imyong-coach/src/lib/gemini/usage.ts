@@ -28,3 +28,11 @@ export function toTokenUsage(u: UsageMetadataLike | null | undefined): TokenUsag
   }
   return { prompt, output, thoughts, total };
 }
+
+/** 여러 번 채점한 토큰 사용량 합계 (비용 계산용, 서버·브라우저 공용) */
+export function sumUsage(list: (TokenUsage | null)[]): TokenUsage | null {
+  const present = list.filter((u): u is TokenUsage => u !== null);
+  if (present.length === 0) return null;
+  const add = (k: keyof TokenUsage) => (present.some((u) => u[k] !== null) ? present.reduce((sum, u) => sum + (u[k] ?? 0), 0) : null);
+  return { prompt: add("prompt"), output: add("output"), thoughts: add("thoughts"), total: add("total") };
+}

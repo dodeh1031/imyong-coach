@@ -9,6 +9,7 @@ import { buildJudgeAddendum, buildPerceptionInstruction } from "@/lib/gemini/ser
 import { toGeminiJsonSchema } from "@/lib/gemini/server/schema";
 import { withRetry } from "@/lib/gemini/server/util";
 import { judgeRetryDelay, type Attachment, type Judge } from "@/lib/ai/judges";
+import { runRepeated } from "@/lib/consistency";
 import { getRubric } from "@/lib/rubrics";
 import { buildResponseSchema, transcriptChunkSchema, type AnalysisReport, type EvalMode } from "@/lib/schema/report";
 import type { PreviousFeedback } from "@/lib/gemini/events";
@@ -132,6 +133,30 @@ export async function judgeToReport(opts: {
   const raw = parseModelJson(text) as Record<string, unknown>;
   raw.transcript = opts.perception.transcript;
   return { report: toReport(raw, opts.mode, opts.durationSec, opts.previous), usage };
+}
+
+type JudgeOpts = Parameters<typeof judgeToReport>[0];
+
+/** 점수 안정화(repeat 2): 영상 인식은 한 번만 하고 채점만 두 번 해서 평균 — 영상을 두 번 보내지 않으므로 늘어나는 비용은 채점 몫뿐 */
+export async function judgeRepeated(opts: JudgeOpts & { repeat: 1 | 2 }): Promise<{ report: AnalysisReport; usage: TokenUsage | null; runs: number }> {
+  const { repeat, onChars, ...rest } = opts;
+  // 진행률은 두 채점의 평균 글자 수
+  const chars = [0, 0];
+  return runRepeated({
+    repeat,
+    mode: opts.mode,
+    signal: opts.signal,
+    run: (i) =>
+      judgeToReport({
+        ...rest,
+        onChars: onChars
+          ? (n) => {
+              chars[i] = n;
+              onChars(Math.round((chars[0] + chars[1]) / repeat));
+            }
+          : undefined,
+      }),
+  });
 }
 
 export type TwoStageMeta = Pick<AnalysisMeta, "engine" | "paidBy" | "perception">;

@@ -6,7 +6,7 @@
 import { FileState, GoogleGenAI, MediaResolution, createPartFromBase64, createPartFromUri, createUserContent } from "@google/genai";
 import { anthropicJudge, chatCompletionsJudge, responsesJudge, type Judge } from "@/lib/ai/judges";
 import { OPENROUTER_API, OPENROUTER_HEADERS, openRouterKeyInfo, openRouterModels, openRouterVideoJson, pickJudgeModel, pickPerceptionModel } from "@/lib/ai/openrouterApi";
-import { judgeSystem, judgeToReport, judgeUserText, perceive, perceptionSchema } from "@/lib/ai/twoStage";
+import { judgeRepeated, judgeSystem, judgeUserText, perceive, perceptionSchema } from "@/lib/ai/twoStage";
 import { ENGINE_LABEL, type ConnectionTestResult, type EngineId, type EngineInfo, type PerceptionBy } from "@/lib/ai/types";
 import { attachmentKind, attachmentMime } from "@/lib/attachments";
 import type { AnalysisMeta, AnalyzePayload, GeminiClientConfig, TokenUsage, UploadedFileInfo } from "@/lib/gemini/events";
@@ -20,6 +20,7 @@ import { MODEL_OPTIONS } from "@/lib/models";
 import { thinkingConfigFor } from "@/lib/gemini/thinking";
 import { callWithMediaResolutionFallback } from "@/lib/gemini/mediaResolution";
 import { toTokenUsage } from "@/lib/gemini/usage";
+import { runRepeated } from "@/lib/consistency";
 import { buildLessonPlanSystem, buildLessonPlanUser, lessonPlanJudgeAddendum } from "@/lib/lessonPlan/prompt";
 import { toLessonPlanResult } from "@/lib/lessonPlan/normalize";
 import { lessonPlanResultSchema, type LessonPlanMeta, type LessonPlanPayload, type LessonPlanResult } from "@/lib/lessonPlan/types";
@@ -178,6 +179,8 @@ export async function webAnalyze(
   const engine: EngineId = payload.engine ?? (keys.gemini && !local ? "gemini" : "openrouter");
   const started = Date.now();
   const previous = payload.previous ?? null;
+  // 점수 안정화: 같은 채점을 두 번 해서 평균 (Gemini 직접 분석은 영상을 두 번 보내고, 2단계는 채점만 두 번)
+  const repeat: 1 | 2 = payload.repeat === 2 ? 2 : 1;
   try {
     const attachments = await Promise.all(files.map(async (f) => ({ mime: attachmentMime(f), name: f.name, base64: await toB64(f) })));
     const userPrompt = buildUserPrompt({
@@ -196,7 +199,7 @@ export async function webAnalyze(
 
     if (engine === "gemini") {
       if (!ai || local) throw new GeminiError("NO_API_KEY", "Gemini로 분석하려면 'AI 연결'에서 Gemini 키를 넣어 주세요.");
-      opts.onStatus("AI가 영상을 보고 채점하는 중… (영상 길이에 따라 1~5분)");
+      opts.onStatus(repeat === 2 ? "AI가 영상을 두 번 채점하는 중… (점수 안정화 · 영상 길이에 따라 1~5분)" : "AI가 영상을 보고 채점하는 중… (영상 길이에 따라 1~5분)");
       const contents = [createUserContent([createPartFromUri(payload.file.uri, payload.file.mimeType), ...attachments.map((a) => createPartFromBase64(a.base64, a.mime)), { text: userPrompt }])];
       const config = {
         systemInstruction: system,
@@ -209,24 +212,46 @@ export async function webAnalyze(
       };
       // 모델이 영상 해상도 설정을 거부하면 그 설정만 빼고 한 번 더 요청 (PC판과 같음, 뺐으면 완료 카드에 알림)
       let mediaResolutionDropped = false;
-      const stream = await withRetry(async () => {
-        const { value, dropped } = await callWithMediaResolutionFallback(config, (c) => ai.models.generateContentStream({ model, contents, config: c }));
-        if (dropped) mediaResolutionDropped = true;
-        return value;
-      }, retry);
-      let text = "";
-      let usage: TokenUsage | null = null;
-      for await (const chunk of stream) {
-        if (chunk.text) {
-          text += chunk.text;
-          opts.onProgress(text.length);
+      // 진행률: 채점을 두 번 하면 두 결과의 평균 글자 수
+      const charsByRun = [0, 0];
+      /** 한 번 채점 (스트리밍으로 받아 검증된 리포트로) */
+      const runOnce = async (run: number) => {
+        const stream = await withRetry(async () => {
+          const { value, dropped } = await callWithMediaResolutionFallback(config, (c) => ai.models.generateContentStream({ model, contents, config: c }));
+          if (dropped) mediaResolutionDropped = true;
+          return value;
+        }, retry);
+        let text = "";
+        let usage: TokenUsage | null = null;
+        for await (const chunk of stream) {
+          if (chunk.text) {
+            text += chunk.text;
+            charsByRun[run] = text.length;
+            opts.onProgress(Math.round((charsByRun[0] + charsByRun[1]) / repeat));
+          }
+          const u = chunk.usageMetadata;
+          if (u) usage = toTokenUsage(u);
         }
-        const u = chunk.usageMetadata;
-        if (u) usage = toTokenUsage(u);
-      }
-      if (!text.trim()) throw new GeminiError("BAD_RESPONSE", "AI가 빈 응답을 보냈어요. 다시 시도해 주세요.");
-      const report = toReport(parseModelJson(text), payload.mode, payload.durationSec, previous);
-      return { report, meta: { model, engine: "gemini", paidBy: "own-key", promptVersion: PROMPT_VERSION, mock: false, elapsedMs: Date.now() - started, usage, schemaFallback: false, ...(mediaResolutionDropped ? { mediaResolutionDropped: true } : {}) } };
+        if (!text.trim()) throw new GeminiError("BAD_RESPONSE", "AI가 빈 응답을 보냈어요. 다시 시도해 주세요.");
+        return { report: toReport(parseModelJson(text), payload.mode, payload.durationSec, previous), usage };
+      };
+      // 같은 요청을 두 번 동시에 보내 점수를 평균 (PC판과 같음, 한쪽이 실패하면 성공한 결과만)
+      const { report, usage, runs } = await runRepeated({ repeat, mode: payload.mode, signal: opts.signal, run: runOnce });
+      return {
+        report,
+        meta: {
+          model,
+          engine: "gemini",
+          paidBy: "own-key",
+          promptVersion: PROMPT_VERSION,
+          mock: false,
+          elapsedMs: Date.now() - started,
+          usage,
+          schemaFallback: false,
+          ...(mediaResolutionDropped ? { mediaResolutionDropped: true } : {}),
+          ...(repeat === 2 ? { runs } : {}),
+        },
+      };
     }
 
     // 2단계: ① 영상 인식(Gemini 키 또는 OpenRouter의 영상 모델) → ② 고른 엔진이 채점
@@ -254,8 +279,9 @@ export async function webAnalyze(
             });
             return { perception: r.value, usage: r.usage };
           })();
-    opts.onStatus(`② ${target.label}이(가) 채점표로 리포트를 쓰는 중…`);
-    const { report, usage } = await judgeToReport({
+    opts.onStatus(`② ${target.label}이(가) 채점표로 리포트를 ${repeat === 2 ? "두 번 " : ""}쓰는 중…${repeat === 2 ? " (점수 안정화)" : ""}`);
+    const { report, usage, runs } = await judgeRepeated({
+      repeat,
       judge: target.judge,
       system: judgeSystem(system, payload.mode, previous?.items.map((p) => p.id) ?? []),
       userText: judgeUserText(userPrompt, perception),
@@ -279,6 +305,7 @@ export async function webAnalyze(
         elapsedMs: Date.now() - started,
         usage,
         schemaFallback: true,
+        ...(repeat === 2 ? { runs } : {}),
       },
     };
   } catch (err) {
