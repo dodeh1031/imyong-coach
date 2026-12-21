@@ -3,7 +3,7 @@
 //   + Gemini 키(가짜)로 지도안 손글씨 사진 옮겨 적기: 오류는 기술 정보와 함께 안내, 서버 혼잡(503)은 자동으로 다시 요청
 //   + Gemini 키(가짜)로 영상 바로 분석: 파일 올리기 → 스트리밍 분석 1번, 점수 안정화를 켜면 같은 요청을 2번 보내 평균
 //   + 같은 Gemini 키로 연결 테스트(성공·키 오류) · 구간 다시 연습(영상 올려 확인 → 기록에 남김) · 지도안 AI 피드백(글만 전송)
-//   + OpenAI·Claude·Grok 키(가짜)로 채점: 영상 인식은 Gemini, 채점만 그 회사로 직접 요청 (Claude가 혼잡하면 자동으로 다시 요청)
+//   + OpenAI·Claude·Grok 키(가짜)로 연결 테스트(모델 목록 조회: 성공·키 오류·브라우저 차단 안내)와 채점: 영상 인식은 Gemini, 채점만 그 회사로 직접 요청 (Claude가 혼잡하면 자동으로 다시 요청)
 //   + OpenRouter만 연결했을 때 구간 다시 연습: 영상을 OpenRouter의 영상 모델로 확인
 // 실제 OpenRouter·Gemini·비용 없음 — 브라우저의 openrouter.ai·generativelanguage.googleapis.com 요청을 가로채 가짜 응답. 화면 사진은 ../docs/screenshots/web-*.png
 //   node e2e/web-smoke.mjs   (웹판을 .next-web에 빌드해 실행)
@@ -294,7 +294,7 @@ try {
     const expose = { "Access-Control-Expose-Headers": "x-goog-upload-url, x-goog-upload-status" };
     const { SAMPLE_LESSON_PLAN_RESULT } = await importApp("src/lib/mock/sampleLessonPlan.ts");
     const fakeFile = { name: "files/web-smoke", uri: `${G}/v1beta/files/web-smoke`, mimeType: "video/mp4" };
-    const wlog = { starts: 0, finalizes: 0, gets: 0, streams: [], generates: [], providers: [] };
+    const wlog = { starts: 0, finalizes: 0, gets: 0, streams: [], generates: [], providers: [], tests: [] };
     let badKey = false; // true면 글 생성 요청을 '키가 올바르지 않음'(400)으로 거절
     // 점수 안정화로 보낸 두 요청 중 뒤에 온 것은 첫 항목 점수를 1점 바꿔 보내서, 평균·두 번의 결과가 기록에 남는지 확인
     let varyNth = 0;
@@ -489,6 +489,7 @@ try {
       xai: { label: "Grok", key: "xai-FAKEgrokFAKE1234567890", model: "grok-fake-1", host: "https://api.x.ai", path: "/v1/responses" },
     };
     let claudeBusyLeft = 0; // 1이면 Claude의 첫 요청을 '과부하(529)'로 거절
+    let modelsReply = "ok"; // 연결 테스트(모델 목록 조회)의 가짜 답: ok · badKey(401) · blocked(브라우저 보안 제한처럼 연결 자체가 막힘)
     const judged = JSON.stringify(sample);
     const sse = (events) => events.map(([name, data]) => `${name ? `event: ${name}\n` : ""}data: ${JSON.stringify(data)}\n\n`).join("");
     const chunksOf = (text, n = 4) => Array.from({ length: n }, (_, i) => text.slice(Math.floor((text.length * i) / n), Math.floor((text.length * (i + 1)) / n)));
@@ -499,6 +500,12 @@ try {
         const cors = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" };
         if (req.method() === "OPTIONS") {
           return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type, accept, x-api-key, anthropic-version, anthropic-dangerous-direct-browser-access" } });
+        }
+        if (req.method() === "GET" && url.pathname === "/v1/models") {
+          wlog.tests.push({ host: url.origin, path: url.pathname, headers: req.headers() });
+          if (modelsReply === "blocked") return route.abort("failed");
+          if (modelsReply === "badKey") return route.fulfill({ status: 401, headers: cors, body: JSON.stringify({ error: { message: "invalid api key" } }) });
+          return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ data: [] }) });
         }
         const body = JSON.parse(req.postData() ?? "{}");
         wlog.providers.push({ host: url.origin, path: url.pathname, headers: req.headers(), body });
@@ -528,6 +535,32 @@ try {
       await wpage.getByLabel("키", { exact: true }).fill(cfg.key);
       await wpage.getByLabel("모델 이름").fill(cfg.model);
       await wpage.getByRole("button", { name: "저장", exact: true }).click();
+
+      // 연결 테스트: 그 회사의 모델 목록을 키와 함께 브라우저에서 바로 조회 → 성공 안내
+      const tlabel = `web ${cfg.label} connection test`;
+      const testsBefore = wlog.tests.length;
+      await wpage.getByRole("button", { name: "연결 테스트" }).click({ timeout: 30_000 });
+      await wpage.locator(`[role=status]:has-text("${cfg.label}에 연결됐어요")`).waitFor({ timeout: 30_000 });
+      const tmine = wlog.tests.slice(testsBefore);
+      const th = tmine[0]?.headers ?? {};
+      check(tmine.length === 1 && tmine[0].host === cfg.host, `${tlabel}: one model-list request straight to ${cfg.host}, success shown`);
+      check(id === "anthropic" ? th["x-api-key"] === cfg.key && th["anthropic-dangerous-direct-browser-access"] === "true" && Boolean(th["anthropic-version"]) : th.authorization === `Bearer ${cfg.key}`, `${tlabel}: the key goes only in this company's request header`);
+      if (id === "openai") {
+        // 브라우저 보안 제한 등으로 연결 자체가 막히면, 분석할 때 다시 확인된다는 쉬운 안내
+        modelsReply = "blocked";
+        await wpage.getByRole("button", { name: "연결 테스트" }).click();
+        await wpage.locator('[role=alert]:has-text("브라우저에서 바로 연결할 수 없었어요")').waitFor({ timeout: 30_000 });
+        check(true, `${tlabel}: a blocked browser connection is explained in plain words`);
+        modelsReply = "ok";
+      }
+      if (id === "xai") {
+        modelsReply = "badKey";
+        await wpage.getByRole("button", { name: "연결 테스트" }).click();
+        await wpage.locator('[role=alert]:has-text("Grok 키가 올바르지 않아요")').waitFor({ timeout: 30_000 });
+        check(true, `${tlabel}: a rejected key is explained in plain words`);
+        modelsReply = "ok";
+      }
+
       await wpage.getByRole("button", { name: "샘플 문제로 바로 연습하기" }).click({ timeout: 30_000 });
       await wpage.waitForURL(`${base}/`);
       await wpage.setInputFiles('input[type=file][accept^="video"]', assets.video);
