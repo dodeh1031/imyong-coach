@@ -3,7 +3,7 @@
 import { analyze, chooseCard, problemPicker, selectVideo, selector } from "../lib/app.mjs";
 export const title = "휴대폰 화면 · 접근성(크기·이름·글자 대비·동작 줄이기)";
 
-const PAGES = ["/", "/report", "/exam", "/history", "/practice", "/lesson-plan", "/guide"];
+const PAGES = ["/", "/report", "/exam", "/history", "/practice", "/lesson-plan", "/setup", "/phone", "/guide"];
 
 // 화면 안에서 실행: 누르기 어려운 것 · 이름 없는 것 · 너무 작은 글자
 function scanLayout() {
@@ -237,6 +237,59 @@ export default async function run(t) {
     r = await page.evaluate(scanLayout);
     t.ok((await widenedBy(page)) === 0, `/exam problem list open: screen not widened (${await widenedBy(page)}px)`);
     t.ok(r.small.length === 0, `/exam problem list open: tap targets at least 32px ${JSON.stringify(r.small)}`);
+    t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
+  }
+
+  // 실전 모드 진행 중 화면(휴대폰): 구상 중 · 녹화 중 · 즉답형 제시('다시 듣기') · 결과. 가짜 카메라·가짜 음성으로 끝까지 진행
+  {
+    const cam = await t.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+    const { page, context, errors, visible } = await t.open({ using: cam, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, contextOptions: { isMobile: true, hasTouch: true } });
+    await context.addInitScript(() => {
+      const voices = [{ name: "Fake 한국어", lang: "ko-KR", localService: true }];
+      const synth = { getVoices: () => voices, speak: (u) => setTimeout(() => u.onend?.(), 1500), cancel() {}, addEventListener() {}, removeEventListener() {} };
+      Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
+      Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class { constructor(text) { this.text = text; } }, configurable: true });
+    });
+    await page.goto(`${t.base}/`);
+    await page.waitForLoadState("networkidle");
+    await chooseCard(page, /^심층면접/);
+    await page.fill("#prompt-text", "[구상형 1] 통합학급 담임교사와 협력하는 방안을 두 가지 말해 보시오.\n[즉답형] 학부모가 회의에 불참하겠다고 합니다. 어떻게 대응하겠습니까?");
+    await page.getByRole("button", { name: "이 문제 보관하기" }).click();
+    await storeProblem(page, "실전 진행 휴대폰 확인");
+    await page.goto(`${t.base}/exam`);
+    await page.waitForLoadState("networkidle");
+    await chooseCard(page, /^심층면접/);
+    await problemPicker(page).waitFor();
+    for (const name of ["구상 시간", "구상형 답변", "즉답형 답변"]) {
+      const f = page.getByRole("spinbutton", { name });
+      await f.fill("1");
+      await f.press("Enter");
+    }
+    const scanRun = async (where) => {
+      await page.waitForTimeout(300);
+      const x = await page.evaluate(scanLayout);
+      t.ok((await widenedBy(page)) === 0, `${where}: screen not widened (${await widenedBy(page)}px)`);
+      t.ok(x.small.length === 0, `${where}: tap targets at least 32px ${JSON.stringify(x.small)}`);
+      t.ok(x.clipped.length === 0, `${where}: no button text cut off with '…' ${JSON.stringify(x.clipped)}`);
+      t.ok(x.unnamed.length === 0, `${where}: every control has a name ${JSON.stringify(x.unnamed)}`);
+      const bad = await page.evaluate(scanContrast);
+      t.ok(bad.length === 0, `${where}: text contrast ${JSON.stringify(bad)}`);
+    };
+    await visible('button:has-text("실전 시작")').click();
+    await visible('[role=timer][aria-label="남은 구상 시간"]').waitFor();
+    await scanRun("exam running · planning");
+    await visible('button:has-text("구상 끝 — 바로 시작")').click();
+    await visible('[role=timer][aria-label="녹화 시간"]').waitFor();
+    await visible("text=녹화 00:0").waitFor({ timeout: 15000 });
+    await scanRun("exam running · recording");
+    await visible('button:has-text("즉답형 보기")').click();
+    await visible('section[aria-label="즉답형 문항"]').waitFor();
+    await scanRun("exam running · instant question (reading aloud)");
+    await page.locator("text=읽는 중 · 녹화 소리 잠시 꺼짐").waitFor({ state: "detached", timeout: 8000 });
+    await scanRun("exam running · instant question (re-listen button)");
+    await visible('button:has-text("녹화 종료")').click();
+    await visible("text=녹화를 마쳤어요").waitFor({ timeout: 20000 });
+    await scanRun("exam result");
     t.ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   }
 

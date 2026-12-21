@@ -171,7 +171,6 @@ function OpenRouterPanel({ keys, onConnected }: { keys: WebKeys | null; onConnec
           <Button
             label="연결 해제(이 브라우저에서 키 지우기)"
             variant="ghost"
-            size="sm"
             clickAction={async () => {
               await saveWebKeys({ openrouter: "", openrouterModel: "" });
               onConnected();
