@@ -21,7 +21,19 @@ export default async function run(t) {
   const groups = page.locator("main [role=radiogroup] >> visible=true");
   const n = await groups.count();
   t.ok(n === 25, `self-score form has ${n} criteria (demo rubric)`);
-  for (let i = 0; i < n; i++) await groups.nth(i).locator("label").nth(i % 3 === 0 ? 4 : i % 3 === 1 ? 2 : 3).click();
+  // 점수 고르기 단추(1~5)는 휴대폰에서도 누르기 쉬운 크기(32px 이상)여야 하고, 휴대폰 너비에서 화면이 옆으로 밀리지 않아야 함
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll("main [role=radiogroup] [role=radio]")]
+      .filter((e) => e.getBoundingClientRect().width > 1 && (e.getBoundingClientRect().width < 32 || e.getBoundingClientRect().height < 32))
+      .map((e) => `${e.textContent} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`),
+  );
+  t.ok(small.length === 0, `score buttons at least 32px ${JSON.stringify(small.slice(0, 3))}`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - 390);
+  t.ok(over <= 0, `self-score form fits a phone width (overflow ${over}px)`);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (let i = 0; i < n; i++) await groups.nth(i).getByRole("radio").nth(i % 3 === 0 ? 4 : i % 3 === 1 ? 2 : 3).check();
   await visible('button:has-text("자기 채점 저장")').click();
   await page.waitForSelector("text=AI 분석이 끝나면 항목별로 비교해 드려요");
   t.ok(true, "self-score saved while analyzing");

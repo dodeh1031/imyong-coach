@@ -76,11 +76,17 @@ export function chosenValue(page, group) {
   return page.getByRole("radiogroup", { name: group }).getByRole("radio", { checked: true }).getAttribute("value");
 }
 
-/** 실전 모드 '문제' 칸(Astryx Selector: 누르면 목록이 열려요). 지금 골라진 항목의 글자는 innerText */
-export const problemPicker = (page) => page.getByRole("combobox", { name: "문제" });
+/** 고르기 칸(Astryx Selector: 누르면 목록이 열려요). name은 칸 이름 그대로(정확히). 지금 골라진 항목의 글자는 innerText */
+export const selector = (page, name) => page.getByRole("combobox", { name, exact: true });
+
+/** 고르기 칸을 열어 항목 이름(정확히)으로 고르기 */
+export async function pickOption(page, name, label) {
+  await selector(page, name).click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
+
+/** 실전 모드 '문제' 칸 */
+export const problemPicker = (page) => selector(page, "문제");
 
 /** 실전 모드 '문제' 칸에서 이름으로 고르기 */
-export async function pickProblem(page, label) {
-  await problemPicker(page).click();
-  await page.getByRole("option", { name: label }).click();
-}
+export const pickProblem = (page, label) => pickOption(page, "문제", label);

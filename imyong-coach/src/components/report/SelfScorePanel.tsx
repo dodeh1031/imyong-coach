@@ -3,8 +3,12 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Info, PenLine, Scale } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { TextArea } from "@astryxdesign/core/TextArea";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { TimestampButton } from "@/components/report/TimestampButton";
+import { TAP_32_BUTTONS } from "@/components/ui/tapTarget";
 import { SCORE_SCALE, type Rubric } from "@/lib/rubrics";
 import type { RubricScores } from "@/lib/schema/report";
 import { compareWithAi, countScored, selfOverall, type SelfScore, type SelfScoreMap } from "@/lib/selfScore";
@@ -124,27 +128,12 @@ function SelfScoreForm({
                       <p className="text-sm font-medium">{c.label}</p>
                       <p className="text-xs text-slate-500">{c.description}</p>
                     </div>
-                    <div role="radiogroup" aria-label={c.label} className="flex gap-1">
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <label
-                          key={n}
-                          className={clsx(
-                            "grid size-9 cursor-pointer place-items-center rounded-lg text-sm font-semibold ring-1 transition-colors",
-                            "has-focus-visible:ring-2 has-focus-visible:ring-indigo-500",
-                            value === n ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50",
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name={`${area.id}.${c.id}`}
-                            value={n}
-                            checked={value === n}
-                            onChange={() => set(area.id, c.id, n)}
-                            className="sr-only"
-                          />
-                          {n}
-                        </label>
-                      ))}
+                    <div className={TAP_32_BUTTONS}>
+                      <SegmentedControl label={c.label} value={value ? String(value) : ""} onChange={(v) => set(area.id, c.id, Number(v))}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <SegmentedControlItem key={n} value={String(n)} label={String(n)} />
+                        ))}
+                      </SegmentedControl>
                     </div>
                   </div>
                 );
@@ -155,32 +144,24 @@ function SelfScoreForm({
       </div>
 
       <div className="space-y-3 border-t border-slate-100 px-5 py-4">
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-600">스스로 느낀 점 (선택)</span>
-          <textarea
-            value={memo}
-            onChange={(e) => setMemo(e.target.value)}
-            rows={2}
-            placeholder="예) 2번 문항에서 시간이 부족했다. 도입이 길었던 것 같다."
-            className="w-full resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-          />
-        </label>
+        <TextArea
+          label="스스로 느낀 점 (선택)"
+          value={memo}
+          onChange={setMemo}
+          rows={2}
+          placeholder="예) 2번 문항에서 시간이 부족했다. 도입이 길었던 것 같다."
+        />
         {error && <p className="text-sm text-rose-600">저장하지 못했어요: {error}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
+          <Button
+            label={saving ? "저장 중…" : aiReady ? "저장하고 AI와 비교하기" : "자기 채점 저장"}
+            variant="primary"
+            isDisabled={done < total}
+            isLoading={saving}
             onClick={() => void submit()}
-            disabled={done < total || saving}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-          >
-            {saving ? "저장 중…" : aiReady ? "저장하고 AI와 비교하기" : "자기 채점 저장"}
-          </button>
+          />
           {done < total && <span className="text-xs text-slate-500">{total - done}개 항목이 남았어요</span>}
-          {initial && (
-            <button type="button" onClick={onDone} className="text-sm text-slate-500 hover:underline">
-              취소
-            </button>
-          )}
+          {initial && <Button label="취소" variant="ghost" onClick={onDone} />}
         </div>
       </div>
     </Card>

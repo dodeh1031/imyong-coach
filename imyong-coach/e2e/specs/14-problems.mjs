@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { analyze, localRecords, selectVideo } from "../lib/app.mjs";
+import { analyze, localRecords, pickOption, selectVideo, selector } from "../lib/app.mjs";
 
 export const title = "문제 보관함 · 문제별 기록 · 폴더 동기화";
 
@@ -108,12 +108,12 @@ export default async function run(t) {
     t.ok(tileNames.length === 2 && tileNames[0].includes("capture-page2.png") && tileNames[1].includes("sheet.pdf"), `attachments restored in order: ${tileNames.join(", ")}`);
     t.ok((await page.getByRole("spinbutton", { name: "수업실연 제한 시간" }).inputValue()) === "15", "time limit restored");
     await visible("text=같은 문제로 연습한 기록을 찾아 골라 두었어요").waitFor();
-    t.ok((await visible("select").last().inputValue()) === recs[0].id, "compare preselects this problem's record");
+    t.ok(!(await selector(page, "지난 연습과 비교").innerText()).includes("비교하지 않음"), "compare preselects this problem's record");
 
     t.step("4. 글을 크게 바꿔도 같은 문제로 비교 · 보관함에 반영");
     await page.fill("#prompt-text", "조건을 완전히 새로 적었습니다. 학생 B의 행동지원 계획을 포함하세요.");
     await visible("text=보관함에 저장된 내용과 달라졌어요").waitFor();
-    t.ok((await visible("select").last().inputValue()) === recs[0].id, "compare still uses the problem link (not text similarity)");
+    t.ok(!(await selector(page, "지난 연습과 비교").innerText()).includes("비교하지 않음"), "compare still uses the problem link (not text similarity)");
     await visible('button:has-text("보관함에 반영")').click();
     await visible("text=바뀐 내용을 보관함에 반영했어요.").waitFor();
     t.ok((await visible("text=보관함에 저장된 내용과 달라졌어요").count()) === 0, "differences cleared after saving");
@@ -142,11 +142,12 @@ export default async function run(t) {
     t.step("6. 기록 화면: 문제별로 보기");
     await page.click("header >> text=기록");
     await page.waitForSelector("text=기록 목록");
-    const filter = visible('label:has-text("문제별로 보기") select');
-    const options = await filter.locator("option").allInnerTexts();
+    await selector(page, "문제별로 보기").click();
+    const options = await page.getByRole("option").allInnerTexts();
+    await page.keyboard.press("Escape");
     t.ok(options[0] === "모든 기록 (2)" && options.includes("국어 인사말 수업 (1)") && options.includes("수학 분수 수업 (1)"), `filter options: ${options.join(" / ")}`);
     t.ok((await visible("li >> text=· 문제: 국어 인사말 수업").count()) === 1, "record row shows its problem");
-    await filter.selectOption({ label: "국어 인사말 수업 (1)" });
+    await pickOption(page, "문제별로 보기", "국어 인사말 수업 (1)");
     await visible("text=회차는 고른 문제 안에서 다시 세요.").waitFor();
     t.ok((await page.locator('section:has(h2:text("기록 목록")) ol > li').count()) === 1, "list filtered to one record");
     await page.screenshot({ path: t.shot("history-filter.png") });

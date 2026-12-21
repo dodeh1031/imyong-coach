@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Printer } from "lucide-react";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { AlternativeList } from "@/components/report/AlternativeList";
 import { ConditionChecks } from "@/components/report/ConditionChecks";
 import { DomainSummary } from "@/components/report/DomainSummary";
@@ -109,17 +110,14 @@ export function PrintButton({
             모든 탭 내용을 한 문서로 정리합니다. 인쇄 창의 &lsquo;대상&rsquo;에서 <b>PDF로 저장</b>을 고르면 PDF 파일이 됩니다.
           </p>
           {hasTranscript && (
-            <label className="mt-3 flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={includeTranscript}
-                onChange={(e) => onIncludeTranscriptChange(e.target.checked)}
-                className="mt-0.5 size-4 accent-indigo-600"
+            <div className="mt-3">
+              <CheckboxInput
+                label="발화 기록 포함"
+                description="영상이 길면 페이지가 많이 늘어나요"
+                value={includeTranscript}
+                onChange={onIncludeTranscriptChange}
               />
-              <span>
-                발화 기록 포함 <span className="block text-xs text-slate-500">영상이 길면 페이지가 많이 늘어나요</span>
-              </span>
-            </label>
+            </div>
           )}
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-slate-500 hover:bg-slate-50">

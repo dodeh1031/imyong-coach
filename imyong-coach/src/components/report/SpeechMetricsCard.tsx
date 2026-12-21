@@ -3,6 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { AudioLines, ScrollText, Search } from "lucide-react";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { TimestampButton } from "@/components/report/TimestampButton";
 import { useVideoSeek } from "@/components/report/VideoSeekContext";
@@ -275,17 +276,18 @@ export function TranscriptCard({
         description="AI가 들리는 그대로 받아 적은 내용 · 평가의 근거가 된 말은 표시돼요(눌러서 그 장면으로 이동) · 만능틀 표현을 검색해 보세요"
       />
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3 print:hidden">
-        <label className="relative min-w-48 flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-500" aria-hidden />
-          <span className="sr-only">발화 기록 검색</span>
-          <input
+        <div className="min-w-48 flex-1">
+          <TextInput
             type="search"
+            label="발화 기록 검색"
+            isLabelHidden
+            startIcon={<Search className="size-4" aria-hidden />}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={setQuery}
             placeholder="예: 알겠죠, 노력하겠습니다"
-            className="w-full rounded-lg border border-slate-300 py-1.5 pl-8 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            width="100%"
           />
-        </label>
+        </div>
         {citedCount > 0 && (
           <button
             type="button"

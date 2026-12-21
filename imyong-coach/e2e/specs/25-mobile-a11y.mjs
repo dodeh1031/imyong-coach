@@ -1,6 +1,6 @@
 // 휴대폰 화면·접근성: 가로 넘침 없음 · 누를 곳 크기 · 읽기용 이름 · 글자 크기·대비 · '동작 줄이기'
 // 화면을 고치다가 휴대폰에서 다시 작아지거나, 연한 글자가 늘어나는 것을 막는 점검입니다.
-import { chooseCard, problemPicker } from "../lib/app.mjs";
+import { chooseCard, problemPicker, selector } from "../lib/app.mjs";
 export const title = "휴대폰 화면 · 접근성(크기·이름·글자 대비·동작 줄이기)";
 
 const PAGES = ["/", "/report", "/exam", "/history", "/practice", "/guide"];
@@ -115,6 +115,21 @@ export default async function run(t) {
       t.ok(r.unnamed.length === 0, `${path}: every control has a name ${JSON.stringify(r.unnamed)}`);
       t.ok(r.tiny.length === 0, `${path}: no text under 11px ${JSON.stringify(r.tiny)}`);
     }
+    // 기록 화면(기록이 있는 상태): 세부 기준 보기·정렬 고르기, 이번 주 체크리스트, 저장 공간 고르기
+    await page.goto(`${t.base}/history`);
+    await page.waitForLoadState("networkidle");
+    await page.setInputFiles('input[type=file][accept="application/json,.json"]', t.assets.oldBackup);
+    await selector(page, "정렬").waitFor();
+    await page.waitForTimeout(300);
+    let h = await page.evaluate(scanLayout);
+    t.ok((await widenedBy(page)) === 0, `/history with records: screen not widened (${await widenedBy(page)}px)`);
+    t.ok(h.small.length === 0, `/history with records: tap targets at least 32px ${JSON.stringify(h.small)}`);
+    t.ok(h.unnamed.length === 0, `/history with records: every control has a name ${JSON.stringify(h.unnamed)}`);
+    await selector(page, "정렬").click();
+    await page.getByRole("option").first().waitFor();
+    h = await page.evaluate(scanLayout);
+    t.ok(h.small.length === 0, `/history sort list open: tap targets at least 32px ${JSON.stringify(h.small)}`);
+    await page.keyboard.press("Escape");
     // 새 분석 화면은 시험 유형마다 시간 조건 칸이 다르므로(예: 심층면접에만 긴 시간 프리셋) 유형별로도 확인
     await page.goto(`${t.base}/`);
     await page.waitForLoadState("networkidle");

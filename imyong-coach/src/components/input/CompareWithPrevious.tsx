@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { History } from "lucide-react";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TAP_32_BUTTONS } from "@/components/ui/tapTarget";
 import { buildPreviousFeedback, suggestPreviousRecord } from "@/lib/followUp";
 import { useHistoryStore } from "@/lib/history/store";
 import { getRubric, overallScore } from "@/lib/rubrics";
 import { useSessionStore } from "@/lib/store";
 
+const NO_COMPARE = "__none";
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const preview = (s: string, n = 28) => {
@@ -19,7 +22,6 @@ const preview = (s: string, n = 28) => {
  * 같은 모드에서 문제 문구가 거의 같은 가장 최근 기록을 자동으로 골라 두며, 직접 바꿀 수 있습니다.
  */
 export function CompareWithPrevious() {
-  const selectId = useId();
   const mode = useSessionStore((s) => s.mode);
   const promptText = useSessionStore((s) => s.promptText);
   const problemId = useSessionStore((s) => s.activeProblem?.id ?? null);
@@ -62,10 +64,10 @@ export function CompareWithPrevious() {
 
   return (
     <div className="space-y-2.5">
-      <label htmlFor={selectId} className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
+      <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
         <History className="size-4 text-indigo-600" aria-hidden />
         지난 연습과 비교 <span className="font-normal text-slate-500">(선택 · 지난 피드백이 고쳐졌는지 확인)</span>
-      </label>
+      </p>
 
       {options.length === 0 ? (
         <p className="text-xs text-slate-500">
@@ -75,19 +77,21 @@ export function CompareWithPrevious() {
         </p>
       ) : (
         <>
-          <select
-            id={selectId}
-            value={compareWith ?? ""}
-            onChange={(e) => setCompareWith(e.target.value || null, true)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-          >
-            <option value="">비교하지 않음</option>
-            {options.map((r) => (
-              <option key={r.id} value={r.id}>
-                {fmtDate(r.createdAt)} · {overallScore(rubric, r.report.scores)}점 · {preview(r.promptText) || r.title}
-              </option>
-            ))}
-          </select>
+          <Selector
+            label="지난 연습과 비교"
+            isLabelHidden
+            value={compareWith ?? NO_COMPARE}
+            onChange={(v) => setCompareWith(v === NO_COMPARE ? null : v, true)}
+            options={[
+              { value: NO_COMPARE, label: "비교하지 않음" },
+              ...options.map((r) => ({
+                value: r.id,
+                label: `${fmtDate(r.createdAt)} · ${overallScore(rubric, r.report.scores)}점 · ${preview(r.promptText) || r.title}`,
+              })),
+            ]}
+            width="100%"
+            controlClassName={TAP_32_BUTTONS}
+          />
 
           {selected && !touched && (
             <p className="text-xs text-indigo-700">같은 문제로 연습한 기록을 찾아 골라 두었어요. 다른 기록을 고르거나 끌 수 있어요.</p>

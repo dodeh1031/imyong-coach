@@ -2,8 +2,10 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { Selector } from "@astryxdesign/core/Selector";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Delta } from "@/components/history/Delta";
+import { TAP_32_BUTTONS } from "@/components/ui/tapTarget";
 import {
   WEAK_MAX,
   buildCriterionTrend,
@@ -103,35 +105,23 @@ export function CriterionTrendCard({
       />
 
       {/* 필터: 표 위 한 줄 */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 px-5 py-3 text-sm">
-        <label className="flex items-center gap-1.5 text-slate-600">
-          보기
-          <select
-            value={windowSize}
-            onChange={(e) => setWindowSize(Number(e.target.value))}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
-          >
-            {WINDOWS.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-1.5 text-slate-600">
-          정렬
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as TrendSort)}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
-          >
-            {SORTS.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-b border-slate-100 px-5 py-3 text-sm">
+        <Selector
+          label="보기"
+          value={String(windowSize)}
+          onChange={(v) => setWindowSize(Number(v))}
+          options={WINDOWS.map((w) => ({ value: String(w.id), label: w.label }))}
+          width={150}
+          controlClassName={TAP_32_BUTTONS}
+        />
+        <Selector
+          label="정렬"
+          value={sort}
+          onChange={(v) => setSort(v as TrendSort)}
+          options={SORTS.map((s) => ({ value: s.id, label: s.label }))}
+          width={190}
+          controlClassName={TAP_32_BUTTONS}
+        />
         <Legend />
       </div>
 
