@@ -75,7 +75,7 @@ export function AnalysisInputForm() {
       </Card>
 
       {/* 영상 카드는 늘어나지 않고 스크롤을 따라와서, 긴 문제를 적는 동안에도 옆에 보임 */}
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
         <Card>
           <CardHeader
             step={2}
