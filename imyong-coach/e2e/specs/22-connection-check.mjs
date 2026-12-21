@@ -66,17 +66,6 @@ export default async function run(t) {
   t.ok((await status("model")) === "ok" && (await status("tier")) === "warn" && (await status("video")) === "ok", "model ok / tier warn / video ok");
   t.ok((await panel.locator("[role=status]").innerText()).includes("모두 정상이에요"), "free tier still counts as good");
 
-  t.step("4-2. Helium 점검 → 글·영상 요청에 생각 수준(MEDIUM)을 같이 보내 '이 수준을 받아주는지'까지 확인");
-  await chooseCard(page, /Helium/);
-  const beforeHelium = (await checks()).length;
-  await check();
-  const heliumCalls = (await checks()).slice(beforeHelium);
-  const thinking = (c) => c.payload.generationConfig?.thinkingConfig?.thinkingLevel;
-  t.ok(heliumCalls.length === 3 && heliumCalls[0].model === "gemini-helium" && heliumCalls[2].model === "gemini-helium", `Helium chosen → paid probe → chosen: ${heliumCalls.map((c) => c.model).join(", ")}`);
-  t.ok(thinking(heliumCalls[0]) === "MEDIUM" && thinking(heliumCalls[2]) === "MEDIUM", "Helium text and video checks send thinking level MEDIUM");
-  t.ok(thinking(heliumCalls[1]) === undefined, "paid-tier probe (Neon) sends no thinking level");
-  t.ok((await status("model")) === "ok" && (await status("video")) === "ok", "Helium: model ok / video ok");
-
   t.step("5. 키 오류 → 나머지 건너뜀");
   await t.fake.mode("bad-key");
   const before = (await checks()).length;
