@@ -56,3 +56,6 @@ next-env.d.ts
 /desktop/server/
 /desktop/dist/
 .next-web/
+
+# 실제 AI 응답 점검용 파일(기록 화면 'JSON 내보내기'): 내 연습 말·문제 내용이 들어 있어 공개 저장소에 올리지 않음
+/evals/recorded/*.json

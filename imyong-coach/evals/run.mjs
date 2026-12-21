@@ -2,8 +2,10 @@
 // 피드백 품질 평가: npm run eval
 //  1) evals/cases.mjs — 샘플 리포트를 일부러 망쳐 품질 점검(src/lib/quality/reportLint.ts)이 잡아내는지
 //  2) 지시문 계약 — 지시문·응답 형식에 꼭 있어야 할 규칙이 빠지지 않았는지
-//  3) evals/recorded/*.json — 실제 AI 응답(기록 화면 '내보내기'의 report)을 넣어 두면 같은 기준으로 점검·요약
-//     형식: { "mode": "interview", "durationSec": 780, "promptVersion": "...", "report": { ... } }
+//  3) evals/recorded/*.json — 실제 AI 응답을 넣어 두면 같은 기준으로 점검·요약
+//     기록 화면의 'JSON 내보내기'(또는 전체 백업) 파일을 그대로 넣으면 됨: { "records": [ { "report": { ... }, "meta": { "model", "promptVersion" }, ... } ] }
+//     예전 형식도 읽음: { "durationSec": 780, "promptVersion": "...", "report": { ... } }
+//     이 폴더의 json은 git에 올라가지 않음(공개 저장소이고 내 연습 말·문제가 들어 있으므로)
 //     --max-issues N 을 주면 한 응답의 문제가 N개를 넘을 때 실패 (회귀 기준)
 import fs from "node:fs";
 import path from "node:path";
@@ -62,15 +64,41 @@ export async function runPromptContract() {
   return checks.map(([name, ok]) => ({ name, ok }));
 }
 
-export async function runRecorded(maxIssues) {
-  const dir = path.join(here, "recorded");
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")) : [];
+/** 파일 하나에서 점검할 응답들을 꺼냄: 기록 화면 'JSON 내보내기' 파일({ records: [...] })과 예전의 평평한 형식({ report, durationSec, promptVersion }) 모두 */
+export function entriesOf(file, data) {
+  const list = Array.isArray(data?.records) ? data.records : data?.report ? [data] : [];
+  return list.map((r, i) => ({
+    name: list.length > 1 ? `${file} #${i + 1}` : file,
+    report: r.report,
+    durationSec: r.durationSec ?? null,
+    promptVersion: r.promptVersion ?? r.meta?.promptVersion ?? "(없음)",
+    model: r.meta?.model ?? null,
+  }));
+}
+
+export async function runRecorded(maxIssues, dir = path.join(here, "recorded")) {
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort() : [];
   const { lintReport, summarizeIssues } = await importApp("src/lib/quality/reportLint.ts");
-  return files.map((f) => {
-    const data = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
-    const issues = lintReport(data.report, { durationSec: data.durationSec ?? null });
-    return { name: f, promptVersion: data.promptVersion ?? "(없음)", ok: maxIssues === null || issues.length <= maxIssues, summary: summarizeIssues(issues), count: issues.length };
-  });
+  const out = [];
+  for (const f of files) {
+    let entries;
+    try {
+      entries = entriesOf(f, JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
+      if (entries.length === 0) throw new Error("report가 있는 기록을 찾지 못했어요(기록 화면의 'JSON 내보내기' 파일이 맞나요?)");
+    } catch (err) {
+      out.push({ name: f, promptVersion: "(없음)", model: null, ok: false, summary: {}, count: 0, error: err instanceof Error ? err.message : String(err) });
+      continue;
+    }
+    for (const e of entries) {
+      try {
+        const issues = lintReport(e.report, { durationSec: e.durationSec });
+        out.push({ name: e.name, promptVersion: e.promptVersion, model: e.model, ok: maxIssues === null || issues.length <= maxIssues, summary: summarizeIssues(issues), count: issues.length });
+      } catch (err) {
+        out.push({ name: e.name, promptVersion: e.promptVersion, model: e.model, ok: false, summary: {}, count: 0, error: `리포트를 점검하지 못했어요: ${err instanceof Error ? err.message : String(err)}` });
+      }
+    }
+  }
+  return out;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -91,7 +119,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log(`■ 실제 AI 응답 (evals/recorded/, ${recorded.length}개)`);
   for (const r of recorded) {
     if (!r.ok) failed++;
-    console.log(`  ${r.ok ? "✓" : "✗"} ${r.name} [지시문 ${r.promptVersion}] 문제 ${r.count}개 ${JSON.stringify(r.summary)}`);
+    console.log(r.error ? `  ✗ ${r.name} — ${r.error}` : `  ${r.ok ? "✓" : "✗"} ${r.name} [${r.model ? `${r.model} · ` : ""}지시문 ${r.promptVersion}] 문제 ${r.count}개 ${JSON.stringify(r.summary)}`);
   }
   console.log(failed ? `\n실패 ${failed}건` : "\n모두 통과");
   process.exit(failed ? 1 : 0);
