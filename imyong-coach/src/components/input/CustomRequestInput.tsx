@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { MessageSquarePlus, Plus } from "lucide-react";
-import { Button } from "@astryxdesign/core/Button";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { MODE_META } from "@/lib/constants";
 import { REQUEST_CHIPS, REQUEST_MAX, loadRequests, saveRequest } from "@/lib/requests";
@@ -56,14 +55,17 @@ export function CustomRequestInput() {
         />
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="예시 요청 넣기">
           {REQUEST_CHIPS[mode].map((chip) => (
-            <Button
+            // 예시 문장은 길어서 Astryx 단추로 두면 휴대폰에서 '…'로 잘림(단추 글자는 줄바꿈이 안 됨) → 줄바꿈되는 단추로
+            <button
               key={chip}
-              variant="secondary"
-              label={chip}
-              icon={<Plus className="size-3" aria-hidden />}
-              isDisabled={text.includes(chip)}
+              type="button"
+              disabled={text.includes(chip)}
               onClick={() => add(chip)}
-            />
+              className="inline-flex min-h-8 max-w-full items-start gap-1.5 rounded-lg px-3 py-1.5 text-left text-sm text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Plus className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              {chip}
+            </button>
           ))}
         </div>
       </div>

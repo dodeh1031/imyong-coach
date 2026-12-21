@@ -18,7 +18,9 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { ModelSegmented } from "@/components/ui/ModelSegmented";
 import { ClipRecorder } from "@/components/practice/ClipRecorder";
 import { MODE_META } from "@/lib/constants";
 import { formatBytes, formatSeconds } from "@/lib/format";
@@ -81,7 +83,7 @@ function Workbench({ practice }: { practice: PracticeSession }) {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/report" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
+        <Link href="/report" className="inline-flex min-h-8 items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
           <ArrowLeft className="size-4" aria-hidden /> 리포트로 돌아가기
         </Link>
         <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">구간 다시 연습</h1>
@@ -282,41 +284,27 @@ function TakeCard({ practice }: { practice: PracticeSession }) {
               <span>
                 {clip.file.name} · {clip.durationSec ? formatSeconds(clip.durationSec) : "길이 확인 중"} · {formatBytes(clip.file.size)}
               </span>
-              <button
-                type="button"
-                disabled={running}
+              <Button
+                label="다시 찍기"
+                icon={<Repeat2 className="size-3.5" aria-hidden />}
+                isDisabled={running}
                 onClick={() => {
                   setClip(null);
                   setOutcome(null);
                 }}
-                className="flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50"
-              >
-                <Repeat2 className="size-3.5" aria-hidden /> 다시 찍기
-              </button>
+              />
             </div>
           </div>
         )}
 
-        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <legend className="sr-only">확인할 모델</legend>
-          <span className="text-slate-600">모델</span>
-          {MODEL_OPTIONS.map((m, i) => (
-            <label key={m.id} className="flex items-center gap-1.5">
-              <input type="radio" name="practice-model" value={m.id} checked={model === m.id} onChange={() => setModel(m.id)} />
-              {m.label}
-              {i === 0 && <span className="text-xs text-slate-500">(권장 · 빠르고 저렴)</span>}
-            </label>
-          ))}
-        </fieldset>
+        <ModelSegmented value={model} onChange={setModel} />
 
         {running && step ? (
           <div className="rounded-xl border border-indigo-200 px-4 py-3" role="status" aria-live="polite">
             <div className="flex items-center gap-2">
               <LoaderCircle className="size-4 animate-spin text-indigo-500" aria-hidden />
               <p className="flex-1 text-sm font-medium">{STEPS[activeIndex]?.label} 중</p>
-              <button type="button" onClick={() => abortRef.current?.abort()} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-500 ring-1 ring-slate-200">
-                <X className="size-3.5" aria-hidden /> 취소
-              </button>
+              <Button label="취소" icon={<X className="size-3.5" aria-hidden />} onClick={() => abortRef.current?.abort()} />
             </div>
             <ol className="mt-2 flex gap-3 text-xs">
               {STEPS.map((s, i) => (
@@ -432,7 +420,7 @@ function ResultView({
           <ul className="mt-1.5 space-y-1">
             {result.transcript.map((c, i) => (
               <li key={i} className="flex gap-2">
-                <button type="button" onClick={() => onSeek(toSec(c.at))} className="shrink-0 font-mono text-xs text-indigo-600 hover:underline">
+                <button type="button" onClick={() => onSeek(toSec(c.at))} className="inline-flex min-h-8 min-w-8 shrink-0 items-center font-mono text-xs text-indigo-600 hover:underline">
                   {c.at}
                 </button>
                 <span className="text-slate-700">{c.text}</span>
@@ -442,9 +430,7 @@ function ResultView({
         </details>
       )}
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-        <button type="button" onClick={onRetry} className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">
-          <Repeat2 className="size-3.5" aria-hidden /> 한 번 더 찍기
-        </button>
+        <Button label="한 번 더 찍기" variant="primary" icon={<Repeat2 className="size-3.5" aria-hidden />} onClick={onRetry} />
         <span className="text-xs text-slate-500">
           {saved ? "이 결과를 분석 기록에 남겼어요." : meta.mock ? "모의 결과는 기록에 남기지 않아요." : hasRecord ? "기록에 남기지 못했어요." : "이 리포트는 기록에 저장되지 않아 결과를 남기지 않았어요."}
         </span>

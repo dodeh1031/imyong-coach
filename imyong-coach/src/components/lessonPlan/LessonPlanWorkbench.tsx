@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import clsx from "clsx";
+import { Button } from "@astryxdesign/core/Button";
+import { TextArea } from "@astryxdesign/core/TextArea";
 import { BookOpenCheck, Clock, FilePenLine, History, LoaderCircle, Pause, Play, RotateCcw, ScanSearch, Sparkles, Trash2, X } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { HandwritingImport } from "@/components/lessonPlan/HandwritingImport";
+import { ModelSegmented } from "@/components/ui/ModelSegmented";
 import { LessonPlanResultView } from "@/components/lessonPlan/LessonPlanResultView";
 import { ENGINE_LABEL } from "@/lib/ai/types";
 import { formatSeconds } from "@/lib/format";
@@ -230,23 +233,22 @@ function Workbench() {
             icon={BookOpenCheck}
             title="문제"
             description="인천 2차 문제는 비공개예요. 연습할 문제를 직접 붙여 넣거나 적으세요."
+            // 제목 줄이 좁아도 단추 글자가 '예시…'로 잘리지 않게(Astryx 단추는 글자를 줄바꿈하지 않고 자름)
             action={
-              <button type="button" onClick={fillExample} className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50">
-                예시로 채우기
-              </button>
+              <div className="shrink-0">
+                <Button label="예시로 채우기" onClick={fillExample} />
+              </div>
             }
           />
           <div className="p-5">
-            <label htmlFor="lp-prompt" className="sr-only">
-              연습 문제
-            </label>
-            <textarea
+            <TextArea
               id="lp-prompt"
+              label="연습 문제"
+              isLabelHidden
               value={promptText}
-              onChange={(e) => setPromptText(e.target.value.slice(0, LESSON_PLAN_MAX_PROMPT))}
+              onChange={(v) => setPromptText(v.slice(0, LESSON_PLAN_MAX_PROMPT))}
               rows={9}
               placeholder={"예) 특수학급 3~4학년군 국어 …\n학생 A는 … 다음 조건을 반영하여 교수·학습과정안을 작성하시오.\n① … ② …"}
-              className="block w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm leading-relaxed placeholder:text-slate-400"
             />
             <p className="mt-1 text-xs text-slate-500">문제의 조건·가짓수까지 그대로 적을수록 &lsquo;문제 요구 반영&rsquo; 점검이 정확해져요.</p>
           </div>
@@ -295,17 +297,15 @@ function Workbench() {
         <CardHeader icon={FilePenLine} title="내 교수·학습과정안" description="문제의 조건 순서대로, 손글씨로 옮겨 쓸 수 있게 개조식으로 쓰면 좋아요." />
         <div className="space-y-3 p-5">
           <HandwritingImport key={photoKey} model={model} hasText={planText.trim().length > 0} disabled={!!busy} onInsert={insertTranscription} />
-          <label htmlFor="lp-plan" className="sr-only">
-            교수·학습과정안 쓰기
-          </label>
-          <textarea
+          <TextArea
             id="lp-plan"
             ref={planRef}
+            label="교수·학습과정안 쓰기"
+            isLabelHidden
             value={planText}
-            onChange={(e) => setPlanText(e.target.value.slice(0, LESSON_PLAN_MAX_CHARS))}
+            onChange={(v) => setPlanText(v.slice(0, LESSON_PLAN_MAX_CHARS))}
             rows={16}
             placeholder="여기에 교수·학습과정안을 쓰세요 (학습목표, 단계별 교수·학습 활동, 학생 지원, 평가 …)"
-            className="block w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm leading-relaxed placeholder:text-slate-400"
           />
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span aria-live="off">
@@ -318,13 +318,7 @@ function Workbench() {
               <span>
                 AI가 읽기 어려워 표시한 곳이 <b>{unclear.length}곳</b> 있어요. 사진과 비교해 고쳐 주세요([낱말?]·[판독불가]).
               </span>
-              <button
-                type="button"
-                onClick={goToUnclear}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-sky-800 ring-1 ring-sky-300 hover:bg-sky-100"
-              >
-                <ScanSearch className="size-3.5" aria-hidden /> 다음 확인할 곳
-              </button>
+              <Button label="다음 확인할 곳" icon={<ScanSearch className="size-3.5" aria-hidden />} onClick={goToUnclear} />
             </div>
           )}
           {notes.length > 0 && (
@@ -337,17 +331,7 @@ function Workbench() {
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             {engine === "gemini" ? (
-              <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <legend className="sr-only">확인할 모델</legend>
-                <span className="text-slate-600">모델</span>
-                {MODEL_OPTIONS.map((m, i) => (
-                  <label key={m.id} className="flex items-center gap-1.5">
-                    <input type="radio" name="lp-model" value={m.id} checked={model === m.id} onChange={() => setModel(m.id)} />
-                    {m.label}
-                    {i === 0 && <span className="text-xs text-slate-500">(권장 · 빠르고 저렴)</span>}
-                  </label>
-                ))}
-              </fieldset>
+              <ModelSegmented value={model} onChange={setModel} />
             ) : (
               <p className="text-slate-600">
                 채점 엔진: <b>{ENGINE_LABEL[engine]}</b> <span className="text-xs text-slate-500">(&lsquo;AI 연결&rsquo;에서 바꿀 수 있어요)</span>
@@ -361,9 +345,7 @@ function Workbench() {
                 <p role="status" aria-live="polite" className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 px-4 py-2 text-sm font-medium">
                   <LoaderCircle className="size-4 animate-spin text-indigo-500" aria-hidden /> {busy}
                 </p>
-                <button type="button" onClick={() => abortRef.current?.abort()} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
-                  <X className="size-3.5" aria-hidden /> 취소
-                </button>
+                <Button label="취소" icon={<X className="size-3.5" aria-hidden />} onClick={() => abortRef.current?.abort()} />
               </>
             ) : (
               <button
@@ -401,16 +383,13 @@ function Workbench() {
           {shown.fromAttempt && (
             <p className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
               지난 연습을 보고 있어요.
-              <button
-                type="button"
+              <Button
+                label="이 글로 이어서 고쳐 쓰기"
                 onClick={() => {
                   const a = attempts.find((x) => x.id === shown.fromAttempt);
                   if (a) continueFrom(a);
                 }}
-                className="rounded-lg px-2.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50"
-              >
-                이 글로 이어서 고쳐 쓰기
-              </button>
+              />
             </p>
           )}
           <LessonPlanResultView result={shown.result} planText={shown.planText} meta={shown.meta} />
@@ -441,21 +420,17 @@ function Workbench() {
                   <span className="text-slate-500">{a.planText.length.toLocaleString("ko-KR")}자</span>
                   {a.spentSec != null && <span className={clsx(overLimit(a.spentSec) ? "text-rose-600" : "text-slate-500")}>{formatSeconds(a.spentSec)}{overLimit(a.spentSec) ? " (초과)" : ""}</span>}
                   <span className="ml-auto flex gap-2">
-                    <button type="button" onClick={() => openAttempt(a)} className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
-                      열기
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`${fmtWhen(a.createdAt)} 연습 기록 지우기`}
+                    <Button label="열기" onClick={() => openAttempt(a)} />
+                    <Button
+                      label={`${fmtWhen(a.createdAt)} 연습 기록 지우기`}
                       onClick={() => {
                         removeAttempt(a.id);
                         setAttempts(loadAttempts());
                         setShown((s) => (s?.fromAttempt === a.id ? null : s));
                       }}
-                      className="rounded-lg px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
                     >
                       지우기
-                    </button>
+                    </Button>
                   </span>
                 </li>
               );
